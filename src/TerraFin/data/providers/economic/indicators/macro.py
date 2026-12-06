@@ -19,4 +19,12 @@ INDICATORS = {
         ),
         key="USALOLITOAASTSAM",
     ),
+    "NBER Recession Indicator": EconomicIndicator(
+        description=(
+            "NBER Recession Indicator: 1 for each month the NBER dates as a US recession (from the month after "
+            "a peak through the trough), 0 otherwise. Monthly from 1854. NBER dates turning points months "
+            "after they happen, so recent months can be revised."
+        ),
+        key="USREC",
+    ),
 }
