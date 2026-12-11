@@ -799,13 +799,14 @@ class TerraFinHostedAgentRuntime:
     ) -> dict[str, Any]:
         """A slice of a stored tool result, or of a background task's full report.
         Only the session's own transcript is searched, so another session's
-        call_id or task_id is refused as not found."""
-        if (call_id is None) == (task_id is None):
+        call_id or task_id is refused as not found. When both ids are passed,
+        the one that names a result in this session is read."""
+        if call_id is None and task_id is None:
             return {"found": False, "reason": "Pass exactly one of call_id or task_id."}
         conversation = self.get_session_record(session_id).conversation
         messages = conversation.messages if conversation is not None else ()
-        if task_id is not None:
-            key = {"taskId": task_id}
+
+        def task_content(task_id: str) -> str | None:
             report = next(
                 (
                     m.metadata[COMPLETION_REPORT_METADATA_KEY]
@@ -814,18 +815,39 @@ class TerraFinHostedAgentRuntime:
                 ),
                 None,
             )
-            content = None if report is None else _report_text(report)
+            return None if report is None else _report_text(report)
+
+        def call_content(call_id: str) -> str | None:
+            # Newest first: a call_id reused across steps resolves to its newest result.
+            return next(
+                (m.content for m in reversed(messages) if m.role == "tool" and m.tool_call_id == call_id),
+                None,
+            )
+
+        if call_id is not None and task_id is not None:
+            # A model can fill the id it has no value for with a placeholder such as ".".
+            names_call, names_task = call_content(call_id) is not None, task_content(task_id) is not None
+            if names_call and names_task:
+                return {"found": False, "reason": "Pass exactly one of call_id or task_id."}
+            if not names_call and not names_task:
+                return {
+                    "found": False,
+                    "reason": f"Neither call_id {call_id!r} nor task_id {task_id!r} names a result in this session.",
+                }
+            if names_call:
+                task_id = None
+            else:
+                call_id = None
+        if task_id is not None:
+            key = {"taskId": task_id}
+            content = task_content(task_id)
             missing = (
                 f"No delivered task result with task_id {task_id!r} in this session. "
                 "Use the task_id from a completion note in this conversation."
             )
         else:
             key = {"callId": call_id}
-            # Newest first: a call_id reused across steps resolves to its newest result.
-            content = next(
-                (m.content for m in reversed(messages) if m.role == "tool" and m.tool_call_id == call_id),
-                None,
-            )
+            content = call_content(call_id)
             missing = f"No tool result with call_id {call_id!r} in this session. Use a call_id from this conversation."
         if content is None:
             return {"found": False, **key, "reason": missing}
