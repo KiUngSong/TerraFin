@@ -5,8 +5,6 @@ summary: Rules and bootstrap patterns for TerraFin notebooks.
 
 # Notebooks
 
-This page formalizes the guidance currently kept in `notebooks/README.md`.
-
 ## Purpose
 
 The `notebooks/` tree is for human-guided notebooks and manual exploration
@@ -45,8 +43,7 @@ launched from a directory where TerraFin can discover `.env` normally.
 
 ## Why This Pattern Matters
 
-- `import TerraFin` stays side-effect free
-- notebook readers can immediately see how config is loaded
+- `import TerraFin` does not load `.env`, so the notebook calls `configure()` to load it
 - `load_terrafin_config()` makes the resolved runtime settings easy to inspect
 
 ## Related Docs

@@ -13,30 +13,22 @@ widget, also reachable from Python, the CLI, notebooks, and HTTP. Calling
 TerraFin's skills from your own agent does not run this code: see
 [usage.md](../skills/usage.md) for that path.
 
-This page is the maintainer companion to [architecture.md](architecture.md):
-what the runtime is made of and where each part lives.
-
-!!! note "Reference Boundary"
-    Session persistence follows the shape used by OpenClaw and Claude Code:
-    append-only per-session transcripts with a separate session index. The
-    runtime controller, persona sub-agents, capability layer, task and
-    approval flow, widget, and API are TerraFin's own.
-
 ## Parts
 
 - a shared financial capability layer
+    - a tool adapter that turns capabilities into model tools
 - a registry of hosted agent definitions
-- a runtime controller that enforces each agent's capability allowlist
-- a tool adapter that turns capabilities into model tools
+    - a runtime controller that enforces each agent's capability allowlist
 - a provider-agnostic loop, with OpenAI, Gemini and Anthropic providers
-- a fixed list of turn hooks that pin context to each model request
-- deep research, behind its own flag (see [Deep research](deep-research.md))
+    - a fixed list of turn hooks that pin context to each model request
+    - transcript repair before each model call, and prompt compaction when the
+      context budget runs short
+- deep research and memory, each behind its own flag (see
+  [Deep research](deep-research.md) and [Memory](memory.md))
 - Python, CLI, HTTP, notebook, and browser widget adapters over one runtime
 - hidden persona subagents (Buffett, Marks, Druckenmiller) that the main agent
   reaches through `consult_<persona>` tool calls. See
   [architecture.md](architecture.md#orchestrator-persona-subagents)
-- transcript repair before each model call, and prompt compaction when the
-  context budget runs short
 
 ## Session storage
 
@@ -77,9 +69,9 @@ Behavior that callers rely on:
 - reopening a session rebuilds the conversation from its transcript
 - deleting a session archives the transcript under a `.deleted.` name and drops
   it from history
+    - deleting a public session also deletes its hidden guru children
 - hidden guru sessions are left out of public history and refused by the public
   read, delete, task, and approval routes
-- deleting a public session also deletes its hidden guru children
 
 Tasks, approvals, audit, view context, pending completions, task checkpoints
 and stop requests live in the session store, not in transcripts.
@@ -98,6 +90,7 @@ and stop requests live in the session store, not in transcripts.
 | `agent/runtime/inflight.py` | the per-session turn lock |
 | `agent/runtime/deep_research_capability.py` | the `deep_research` capability on the harness, on by default (`TERRAFIN_AGENT_DEEPRESEARCH_ENABLED=0` turns it off) |
 | `agent/deepresearch/` | the deep research agent loop and its document reader, on by default (`TERRAFIN_AGENT_DEEPRESEARCH_ENABLED=0` turns it off) |
+| `agent/memory/` | the [memory](memory.md) store, service and turn hook |
 | `agent/contracts/conversation.py` | internal message and block protocol |
 | `agent/guru/` | persona routing, hidden guru runs, memo synthesis |
 | `agent/tools/` | tool definitions, tool execution, tool results |
@@ -122,6 +115,7 @@ is the authority.
 - `POST /agent/api/runtime/sessions/{id}/interrupt` stops the running turn.
   It answers `interruptRequested: false` when no turn is running.
 - `POST /agent/api/runtime/tasks/{id}/cancel` cancels a background task.
+- Memory routes and what the drawer reads: [Memory](memory.md#surfaces).
 
 ### What the widget reads from a session
 
@@ -140,9 +134,11 @@ Each message carries metadata the widget reads:
 |---|---|---|
 | `turnEnding` | the final reply | `step_limit`, `length` or `interrupted`, when the turn did not end on its own |
 | `turnTokenUsage` | the final reply | the token usage of every model call in the turn |
+| `capturedMemory` | the user's message | [what memory saved from it](memory.md#surfaces) |
 
-Each reply also carries `tokenUsage` (that call's usage and the prompt level).
-The widget does not show it.
+Each reply also carries `tokenUsage` (that call's usage and the prompt level)
+and, when a hook pinned text, `pinnedContextHash`. The widget does not show
+them.
 
 Across adapters:
 
@@ -150,18 +146,17 @@ Across adapters:
   contract.
 - Only public agents appear in the agent catalog.
 - The session-create route refuses hidden guru agents.
-- The browser UI is a floating widget mounted across the main pages. It calls
-  the same endpoints as every other adapter.
+- The browser UI is a floating widget mounted across the main pages.
 
 ## Errors and recovery
 
 - retryable tool and input failures stay inside the loop as structured tool-error results
 - fatal provider failures (auth, quota, upstream) are what reaches the user
 - transcripts are repaired before each provider call, so an orphaned tool result does not leak into the next turn
-- the prompt is compacted before a provider call when it is over budget, with reactive retries as a last resort
+- the prompt is compacted before a provider call when it is over budget
+- if the provider still rejects the prompt as too long, the loop resends it at each tighter compaction level, and the turn fails if the tightest is still too long
 
-The transcript itself is never compacted. Compaction applies to the prompt
-built from it.
+The transcript itself is never compacted.
 
 ## Background tasks
 
@@ -170,17 +165,14 @@ A capability marked backgroundable can also be offered to the model as
 
 - The model starts the task and keeps talking.
 - The task runs on a worker under a lease.
-- The dispatcher renews the lease of every task it runs.
-- A handler renews the lease with `task.heartbeat(stage)`.
-- A handler reads a cancel with `task.cancelled()` and keeps resume state with
-  `task.save_checkpoint(...)`.
+    - A handler renews the lease with `task.heartbeat(stage)`.
+    - A handler reads a cancel with `task.cancelled()` and keeps resume state with
+      `task.save_checkpoint(...)`.
 - Callers read task state through the task routes.
 
 Details: [The agent loop](loop.md#background-tasks).
 
 ## Chat panel
-
-The widget is `GlobalAgentWidget.tsx`, listed under Where things live.
 
 - **Turn activity.** Each answered turn has a folded row, "Used N tools", that
   opens to each call's inputs, returned keys and raw output. A failed call
@@ -200,14 +192,17 @@ The widget is `GlobalAgentWidget.tsx`, listed under Where things live.
   3 seconds.
 - **Report cards.** A finished `deep_research` task opens a report card. See
   [Deep research](deep-research.md#the-product-capability).
+- **Memory.** A drawer and a captured row. See
+  [Memory](memory.md#surfaces).
 
 ## Regression surfaces
 
 When you change runtime code, check these first:
 
-- transcript append order for `user -> assistant/tool -> assistant`
-- session reopen and history summaries built from transcript and index
-- session delete and archive
+- **Transcripts and sessions**
+    - transcript append order for `user -> assistant/tool -> assistant`
+    - session reopen and history summaries built from transcript and index
+    - session delete and archive
 - response parsing for each provider
 - that a capability means the same thing on every surface that exposes it:
   HTTP reaches nearly all of them, the Python client and CLI a smaller subset

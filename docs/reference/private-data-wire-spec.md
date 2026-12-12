@@ -1,31 +1,31 @@
 ---
 title: Private Data Wire Spec
-summary: HTTP wire format spoken between TerraFin and the sibling DataFactory server, contract by contract.
+summary: HTTP wire format spoken between TerraFin and a private data server, contract by contract.
 read_when:
-  - Adding or modifying a sibling DataFactory endpoint that TerraFin consumes
+  - Adding or modifying a private data server endpoint that TerraFin consumes
   - Removing a provider-specific normalizer from `private_access/client.py`
-  - Debugging a payload mismatch between TerraFin and DataFactory
+  - Debugging a payload mismatch between TerraFin and a private data server
   - Bumping the wire-format version
 ---
 
 # Private Data Wire Spec
 
-This document fixes the JSON shape exchanged between the sibling DataFactory
-server and TerraFin's `private_access` client. Each section maps one TerraFin
+This document fixes the JSON shape exchanged between a private data server and
+TerraFin's `private_access` client. Each section maps one TerraFin
 contract (see [Data Acquisition Layer](data-layer.md)) to its canonical wire
 form.
 
-The goal is a 1:1 mapping: the sibling server emits payloads that TerraFin can
+The goal is a 1:1 mapping: the server emits payloads that TerraFin can
 deserialize directly into a contract object, with no provider-specific
 normalization on the client side.
 
 ## Versioning
 
 - Clients send `Accept-Version: 1` on every request.
-- The sibling echoes the version it served back in the `Content-Version`
-  response header.
+    - The server echoes the version it served back in the `Content-Version`
+      response header.
 - Future breaking changes bump this integer.
-- Additive changes (new optional fields) stay on the current version.
+    - Additive changes (new optional fields) stay on the current version.
 
 ## Error format
 
@@ -54,27 +54,17 @@ history, P/E spread history).
 ```
 
 - `time` is ISO 8601: date (`YYYY-MM-DD`) or datetime.
-- Month-only data uses `YYYY-MM-01` (canonical first-of-month).
+    - Month-only data uses `YYYY-MM-01` (canonical first-of-month).
 - `close` is the canonical numeric value.
-- Provider-specific column names (`cape`, `score`, `value`, `breadth_pct`, …)
-  are not emitted under those names on this contract.
+    - Send the value as `close`, never under a provider's column name such as
+      `cape`, `score`, `value` or `breadth_pct`.
 - Optional per-record fields: `open`, `high`, `low`, `volume` for OHLCV
   series. Omit them when not applicable. Do not send `null` for them.
-
-### Transition compatibility
-
-- Legacy provider-shaped keys (`date`, `cape`, `score`, `as_of_date`,
-  `breadth_pct`, `value`, plus envelope keys `key`, `name`, `data`, `count`)
-  are no longer emitted.
-- Each record carries `time` + `close` only.
-- The envelope is `{series_name, records}`.
-- TerraFin's `private_access` client deserializes the canonical shape directly
-  with no normalizer callbacks.
 
 ## IndicatorSnapshot
 
 Used for "current value" cards (fear/greed current, breadth latest, etc.). The
-sibling derives `change`, `change_pct`, and `rating` server-side from the data
+server derives `change`, `change_pct`, and `rating` server-side from the data
 it already has.
 
 ```json
@@ -121,7 +111,7 @@ Used for calendar / earnings / FOMC-style streams.
 ```
 
 - `start` MUST be timezone-aware ISO 8601.
-- Fall back to UTC if no tz is available upstream.
+    - Fall back to UTC if no tz is available upstream.
 - `display_time` is a human-presentation string and is always separate from
   `start`.
 - `importance`, `description`, `metadata` are optional.
@@ -134,21 +124,25 @@ payload:
  "history": [{"date": "2026-04-30", "estimate": "...", "reported": "...", "surprise": "..."}]}
 ```
 
-- `et_hour` is the release hour in the listing's exchange timezone.
-- `et_hour` is the before-open vs after-close signal.
-- For future events the producer sends a bucket sentinel: **8** = unconfirmed
-  pre-open, **16** = unconfirmed after-close.
-- Past rows carry the real hour.
-- `et_hour` is `null` when unknown. A consumer should then assume after-close.
-- Consumers converting to another timezone must use the hour, not the date alone: a
-  pre-open print is the same KST day, an after-close one the next.
+- `et_hour` is the release hour in the listing exchange's timezone, despite its
+  name.
+    - It separates pre-open from after-close releases.
+- **`et_hour` values**
+    - For a future event with an unconfirmed time, the producer sends **8** for
+      before the open and **16** for after the close.
+    - Past rows carry the real hour.
+    - `et_hour` is `null` when unknown. A consumer should then assume after-close.
+- Convert to another timezone using the hour, not only the date. In Korea time
+  (KST), a US pre-open release falls on the same date and an after-close
+  release on the next.
 
 ## FilingDocument, FinancialStatementFrame, PortfolioOutput
 
 - TerraFin's own providers (SEC EDGAR, yfinance fundamentals, 13F holdings)
   serve these contracts.
-- These contracts do **not** flow over the sibling HTTP boundary today.
-- They are documented here so a future sibling endpoint that exposes them ships
+- These contracts do **not** flow over the private data server's HTTP
+  boundary today.
+- They are documented here so a future server endpoint that exposes them ships
   in the canonical shape from day one.
 
 ### FilingDocument

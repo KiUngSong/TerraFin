@@ -11,27 +11,27 @@ read_when:
 # UI / UX Design System — TerraFin Terminal
 
 - Frontend lives at `src/TerraFin/interface/frontend/src`.
-- Build with `src/TerraFin/interface/build_component.sh`, which runs
-  `npm run build`.
-- The backend serves the bundle on `:8001`.
+    - Build with `src/TerraFin/interface/build_component.sh`, which runs
+      `npm run build`.
+    - The backend serves the bundle on `:8001`.
 - This doc is the source of truth for *how the UI should look and behave*.
-- **When in doubt, match what's here, not whatever is nearby.**
+    - **When in doubt, match what's here, not whatever is nearby.**
 
 ## Philosophy
 
 - A dense, Bloomberg-DNA market **terminal**: information-rich, sharp, fast to
   scan.
-- It is personal: the user shapes their own terrain (watchlist, layout).
-- An AI co-pilot reads the same screen.
-- Every pixel earns its place.
-- Every label is honest about what it claims.
+    - It is personal: the user picks their own watchlist and layout.
+    - An AI co-pilot reads the same screen.
+- Cut any element that carries no information.
+- A label claims only what its value shows.
 - Prefer **interpretation over raw dumps**.
 - Prefer **one shared primitive over per-page silos**.
 
 ## Type spine (single scale — never invent sizes)
 
 - One font family: `--tf-sans`, Inter + Pretendard for Hangul.
-- `--tf-mono` is aliased to `--tf-sans`.
+    - `--tf-mono` is aliased to `--tf-sans`.
 - Numerics use `font-variant-numeric: tabular-nums`.
 - All text uses exactly these tokens: **no raw `px`, no off-spine values**. A
   stray 9px/12px is a bug.
@@ -46,7 +46,6 @@ read_when:
 | `--tf-fs-xl` | 28 | page wordmark / rare hero |
 
 - **Weight max is 700.** `fontWeight: 800` is always a bug.
-- `--tf-fs-sm`/12px was removed. Do not reintroduce it.
 - SVG charts must set font via `style={{ fontSize: 'var(--tf-fs-…)' }}`,
   because CSS vars don't resolve in SVG presentation attributes.
 
@@ -71,10 +70,10 @@ uniform and tunable from one place:
 ## Color (tokens only — never hardcode hex for chrome)
 
 - All chrome colors come from `--tf-*` tokens in `styles/theme.css`.
+    - 10-step gray ramp.
 - Theme switches via `[data-theme="dark"|"light"]` on `<html>`, persisted in
   the zustand store and applied pre-paint in `index.html`.
-- 10-step gray ramp.
-- Light is a warm-paper reader mode, not an RGB inversion.
+    - Light is a warm-paper reader mode, not an RGB inversion.
 
 Token groups:
 
@@ -87,7 +86,7 @@ Hardcoded hex is allowed ONLY for genuine data-viz palettes (chart series, gauge
 arcs, sector ramps, treemap tiles, white-on-colored-tile text). Never use it for
 UI chrome: a dropdown that hardcodes light grays breaks dark mode.
 
-## Casing system ("System A")
+## Casing
 
 - **UPPERCASE** (+ `letter-spacing`): panel tabs, in-pane section eyebrows,
   table column headers, data-state chips (EXPANDING/COMPRESSED/LONG GAMMA),
@@ -121,29 +120,33 @@ UI chrome: a dropdown that hardcodes light grays breaks dark mode.
 ## Data-presentation conventions
 
 - **Interpret, don't dump.**
-    - A bare `label: value` list is the floor.
+    - A bare `label: value` list is the minimum, not the goal.
     - Add the signal, not just numbers: a regime word + A/D bar (breadth), a
       percentile + range track (P/E).
-- Any computed regime/status word carries a **hover `title`** explaining its
-  thresholds.
-- Any computed regime/status word also carries a **glyph prefix**
-  (`▲ / ▼ / —`), so it's readable without color (colorblind-safe).
-- Don't sell arbitrary buckets as deep insight. Keep thresholds honest and
-  labelled.
-- Source tags `[src · HH:MM TZ]`, magnitude-scaled `SignedDelta` for changes.
+- **Regime/status words**
+    - Any computed regime/status word carries a **hover `title`** explaining its
+      thresholds.
+    - Any computed regime/status word also carries a **glyph prefix**
+      (`▲ / ▼ / —`), so it's readable without color (colorblind-safe).
+- Do not present an arbitrary threshold bucket as analysis. Show the threshold
+  in the label or hover text.
+- Tag each value with its source and time as `[src · HH:MM TZ]`.
+- Show changes with `SignedDelta`.
+    - It always prints the sign and colors the value by direction.
+    - It renders at `--tf-fs-base` for every value. It does not grow with the
+      size of the change.
 - Clickable rows/cards navigate.
-- For the primary target, prefer a semantic `<a>` (keyboard + right-click) over
-  a bare `onClick`.
+    - For the primary target, prefer a semantic `<a>` (keyboard + right-click) over
+      a bare `onClick`.
 
 ## Search (one resolver, no silos)
 
 - Every search surface (FunctionBar, stock-page search) routes **both
   click-select and submit** through `shared/resolveTicker.ts` →
   `/resolve-ticker`.
-- Indices/macro resolve to `/market-insights?ticker=…`.
-- Stocks resolve to `/stock/<ticker>`.
-- Never hardcode `/stock/${symbol}` on select. That's what sent "S&P 500" to an
-  unknown ticker.
+    - Indices/macro resolve to `/market-insights?ticker=…`.
+    - Stocks resolve to `/stock/<ticker>`.
+    - Never hardcode `/stock/${symbol}` on select.
 - Always `encodeURIComponent` ticker path segments (`^GSPC`, `BRK-B`).
 
 ## Responsive & accessibility

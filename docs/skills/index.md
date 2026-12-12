@@ -8,7 +8,8 @@ summary: What TerraFin's skill layer is, how to install it, and how to find what
 TerraFin's skills are financial research tools your own agent calls.
 
 - Your agent keeps its model and its loop.
-- TerraFin supplies the data, the models, and the sources.
+- TerraFin supplies the data and its sources, plus valuation and analysis
+  models such as DCF.
 
 ## Install
 
@@ -21,7 +22,7 @@ pip install -e .           # the Python client, the CLI and the server
 ```
 
 - `./setup` symlinks `skills/terrafin` into each host's skill directory.
-- Because it is a symlink, `git pull` upgrades every host at once.
+    - Because it is a symlink, `git pull` upgrades every host at once.
 - **Inside a checkout, do not copy the directory**: a copy stops tracking the
   code it documents.
 - On a machine with no checkout, copy the whole `skills/terrafin/` directory.
@@ -46,10 +47,6 @@ Every capability is registered once, in the capability registry
 
 The CLI and the Python client expose a smaller subset than HTTP. Check before
 you assume a method exists.
-
-`scripts/generate-agent-artefacts.py` regenerates the capability list in
-SKILL.md and the route summary in [Usage](usage.md) from the
-registry, so those lists follow the code.
 
 ## Find what exists
 

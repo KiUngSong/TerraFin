@@ -26,12 +26,12 @@ Both use the same data path as the product:
 - Every research response includes `processing`.
 
 If you are maintaining the runtime itself, read [hosted-runtime.md](../harness/hosted-runtime.md)
-and [architecture.md](../harness/architecture.md). This page is the usage guide.
+and [architecture.md](../harness/architecture.md).
 
 ## Tool lookup
 
 Agents pick a tool from the skill's [tool lookup](https://github.com/KiUngSong/TerraFin/blob/main/skills/terrafin/references/tool-lookup.md), which also lists the
-patterns not to hand-roll.
+jobs not to code yourself, such as fetching SEC EDGAR filings directly.
 
 ## Choose a surface
 
@@ -61,7 +61,7 @@ before it replies. See
 
 - Users only ever talk to TerraFin Agent.
 - Persona sessions are research-only and hidden from session history.
-- Persona sessions cannot be created or addressed through the public runtime API.
+    - Persona sessions cannot be created or addressed through the public runtime API.
 - Each persona returns a structured memo, which TerraFin Agent turns into the reply.
 
 ## Disclosure
@@ -72,16 +72,14 @@ investment advice**. Product surfaces, integrators, and end users should know:
 - The agent cannot place trades, hold funds, or take fiduciary responsibility.
 - Outputs are grounded in tool results and what the user says in the session.
   The agent should not invent numbers it has not seen in a tool result.
-- Persona consults are research voices, not registered advisor recommendations.
-- A persona memo with high confidence and no citations has its confidence
-  lowered before TerraFin Agent sees it.
+- A persona's memo is research, not advice from a registered investment adviser.
 
 Who carries the disclosure:
 
-- TerraFin Agent's system prompt carries a matching disclosure.
+- TerraFin Agent's system prompt gives the model the limits above.
+- The agent shows no disclosure to the user.
 - A product that embeds the widget or calls the runtime API must add any
   **user-facing** disclosure its jurisdiction requires.
-- The agent does not render a user-facing disclosure.
 
 ## Choose a transport
 
@@ -153,7 +151,7 @@ registered capabilities. They combine capabilities, for example
 | Macro context | `macro_context(name, depth="auto", view="daily")` **(helper)** |
 | Portfolio context | `portfolio_context(guru)` **(helper)** |
 | Stock fundamentals | `stock_fundamentals(ticker, statement="income", period="annual")` **(helper)** |
-| Read a filing | `sec_filings` then `sec_filing_document` then `sec_filing_section`, passing `form` each time (see [SEC filings](#sec-filings)) |
+| Read a filing | `sec_filings` then `sec_filing_document` then `sec_filing_section`, passing `form` each time (see [SEC filings](https://github.com/KiUngSong/TerraFin/blob/main/skills/terrafin/references/filings-and-news.md#sec-filings)) |
 
 ## Minimal examples
 
@@ -295,7 +293,7 @@ are under `/agent/api/runtime/*`. `/openapi.json` lists them all, and
 TerraFin's own agent has a small model manager:
 
 - It switches between OpenAI, Gemini and Anthropic without editing env vars.
-- [models.md](../getting-started/models.md) is the full guide, including its OpenClaw attribution.
+- [models.md](../getting-started/models.md) is the full guide.
 
 ```bash
 terrafin-agent models list --all

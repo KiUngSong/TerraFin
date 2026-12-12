@@ -74,9 +74,10 @@ Without one, the panel shows setup guidance instead of a chat. See the
 
 **Deep research.** Ask TerraFin's agent for deep research and it writes a
 cited report. On internal benchmarks, Opus in the TerraFin harness wrote
-higher-scoring reports than Opus in Claude Code, in less time. Even gpt-6-luna,
-a tier below Opus, scored higher on a judged quality rubric in the TerraFin
-harness than Opus in Claude Code.
+higher-scoring reports than Opus in Claude Code on all three report cases. Even
+gpt-6-luna, a tier below Opus, scored higher on a judged quality rubric in the
+TerraFin harness than Opus in Claude Code. Details:
+[Benchmarks](docs/harness/deep-research.md#benchmarks).
 
 What it does differently:
 

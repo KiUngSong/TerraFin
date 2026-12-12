@@ -24,10 +24,10 @@ The loop lives in `agent/runtime/loop.py`
   run the tools it asked for.
 - It stops when the model answers in plain text, recovery ends the turn, or a
   limit is hit.
-- The limits are constructor arguments on the loop class: `max_steps` 8,
-  `max_tool_calls` 24, `max_messages_per_session` 200,
-  `max_parallel_tool_calls` 1.
-- More limits are on `RecoveryPolicy` in `agent/runtime/recovery.py`.
+    - The limits are constructor arguments on the loop class: `max_steps` 8,
+      `max_tool_calls` 24, `max_messages_per_session` 200,
+      `max_parallel_tool_calls` 1.
+    - More limits are on `RecoveryPolicy` in `agent/runtime/recovery.py`.
 
 ## Flow
 
@@ -112,9 +112,9 @@ runs first:
 - It points the session at the page the user is looking at, so tools that read
   the view see the live page.
 - It then claims the turn with a per-session lock (`agent/runtime/inflight.py`).
-- **A second turn on the same chat gets 409** with code
-  `hosted_agent_turn_in_flight`.
-- The claim is released when the turn ends, whether it succeeded or not.
+    - **A second turn on the same chat gets 409** with code
+      `hosted_agent_turn_in_flight`.
+    - The claim is released when the turn ends, whether it succeeded or not.
 
 `submit_user_message` then does four things in order:
 
@@ -123,8 +123,10 @@ runs first:
 2. **Finished background tasks.** Each task that finished since the last turn
    is delivered as one internal note. See [Background tasks](#background-tasks).
 3. **Turn hooks.** It drops the messages hooks added last turn, then runs
-   every hook's `before_turn` (`agent/runtime/hooks.py`).
-4. **User message.** It appends the user's message.
+   every hook's `before_turn` (`agent/runtime/hooks.py`). The default list
+   holds the [memory](memory.md) hook.
+4. **User message.** It appends the user's message. Hooks can add metadata to
+   it, such as the memory hook's `capturedMemory`.
 
 ## One step
 
@@ -142,6 +144,8 @@ returns text for that one request.
 - The provider adds the pinned text to the system text
   (`TerraFinTurnOptions.pinned_context` in `agent/contracts/model_client.py`).
 - The pinned text is never written to the transcript.
+- The reply records a short hash of the hooks' pinned text as
+  `pinnedContextHash`. Two replies with the same hash got the same hook text.
 
 **Context budget.** The prompt is built by `ContextBudgetManager`
 (`agent/runtime/context_budget.py`). It has four levels, `full`, `default`,
@@ -208,8 +212,8 @@ For each call:
 
 1. **Stop check.** If the user asked to stop, this call and every later one
    get a `tool_call_unresolved` result saying it was not run. The batch ends,
-   and the next step is the last. Recovery is still judged on the calls that
-   ran. If it says stop, the turn ends with the fallback message, marked
+   and the next step is the last. The recovery check still counts errors from
+   the calls that did run. If it says stop, the turn ends with the fallback message, marked
    `interrupted`, and no last step runs.
 2. **Tool-call cap.** A count across the whole turn. Past the cap, the turn
    fails.
@@ -240,8 +244,9 @@ After each result is appended, every hook's `after_tool` runs.
 
 **Closing open calls.** If anything ends the batch early (a fatal error, the
 tool-call cap, an interrupt), every call in the batch that has no result gets
-a `tool_call_unresolved` result before the error propagates. A stored
-`tool_use` with no result would read as an interrupted turn.
+a `tool_call_unresolved` result before the error propagates. Without it, the
+chat panel would read a stored call with no result as an interrupted tool call
+and ask the user to send the message again.
 
 ### 4. Recovery
 
@@ -251,8 +256,8 @@ per batch however many of its calls failed.
 - After every call in the batch has its result, the loop asks the tracker.
 - **Three failing batches in a turn, or the same error in two batches, stop
   the turn.**
-- The loop then appends a fallback message asking the user to name a ticker or
-  keep the relevant page open, and returns it as the final message.
+    - The loop then appends a fallback message asking the user to name a ticker
+      or keep the relevant page open, and returns it as the final message.
 - Otherwise the model sees the error results on the next step and can try
   again.
 
@@ -262,22 +267,26 @@ per batch however many of its calls failed.
 - **Who gets it:** the user-facing agent only, never a hidden persona session.
 - **Rejected:** a blank question, more than 4 options, or fewer than 2 that
   differ after trimming. The model gets a retryable error.
-- **Call it alone:** the description says so, because other calls in the same
-  step run before the user answers. No code enforces it.
+- **Call it alone:** the tool's description tells the model to make `ask_user`
+  the only call in its step. Other calls in that step would run before the
+  user answers. No code enforces it.
 - **The turn ends:** after a batch in which `ask_user` succeeded, the loop runs
   no further step. It returns an assistant reply whose text is the question and
   whose `askUser` metadata holds the question and the options.
-- **In the chat panel:** each option is a button under the latest such reply,
-  with a note that the user can type their own answer.
-- **The answer:** a click sends the option as the user's next message, which
-  starts a normal turn. Nothing pauses, so an unanswered question just waits.
+    - **In the chat panel:** each option is a button under the latest such
+      reply, with a note that the user can type their own answer.
+    - **The answer:** a click sends the option as the user's next message,
+      which starts a normal turn. Nothing pauses, so an unanswered question
+      just waits.
 
 ### 6. Turn endings
 
-These replies carry `turnEnding`:
+When a text reply is cut at the output limit, the loop asks the model to
+continue it, up to 2 times. These replies carry `turnEnding`:
 
-- a reply on the last step, unless it only finishes a continued reply
-- a reply still cut at the output limit after the loop stops continuing it
+- a reply on the last step, unless that step only finished a cut reply
+- a reply cut at the output limit that the loop does not continue: one still
+  cut after 2 continuations, or one cut on the last step
 - the reply of a stopped turn
 - a fallback message, only when the turn was stopped
 
@@ -294,9 +303,10 @@ Every provider reports a cut-off reply as stop reason `length`: OpenAI's
 
 ### 7. Out of steps
 
-If the last step still asked for tools and wrote no text, the turn ends with
-the same fallback message when any retryable error happened, and fails
-otherwise.
+If the last step still asked for tools and wrote no text, and any tool returned
+a retryable error this turn, the turn ends with the recovery fallback message.
+It asks the user to name a ticker or keep the relevant page open. Otherwise the
+turn fails.
 
 ## Stop
 
@@ -359,8 +369,10 @@ next turn appends it, before the user's message, as one internal user note:
 - A task whose handler raises is marked failed in the task list. No note is
   delivered.
 
-Then every hook's `after_completion` runs. The task's model token usage is
-added to the session's `usageTotals`.
+The task's model token usage is added to the session's `usageTotals`.
+
+Every hook's `after_completion` runs earlier, when the task finishes and before
+its completion is queued, so it does not wait for the session's next message.
 
 ## What is saved
 

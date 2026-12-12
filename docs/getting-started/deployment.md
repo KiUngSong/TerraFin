@@ -5,9 +5,6 @@ summary: Running TerraFin in local, demo, and operator-managed environments.
 
 # Deployment & Operations
 
-This page is the operational companion to [Getting Started](index.md).
-It focuses on running the interface safely and predictably.
-
 ## Start Modes
 
 Run the interface from `src/TerraFin/interface/`.
@@ -40,12 +37,10 @@ These endpoints stay at the root even when `TERRAFIN_BASE_PATH` is set:
 
 - Use `/ready` for orchestration startup gating.
 - Use `/health.json` for periodic uptime probes.
-- **The scrape interval should be ≥ the 30 s cache TTL** to avoid wasted upstream calls.
+    - **The scrape interval should be ≥ the 30 s cache TTL** to avoid wasted upstream calls.
 - The HTML `/health` is meant for humans opening the page in a browser.
 
 ## Base Paths
-
-`TERRAFIN_BASE_PATH` prefixes the feature routes, but not the health endpoints.
 
 Example:
 
@@ -77,7 +72,8 @@ Use operator-managed mode when you want:
 - private market-insight or dashboard data
 - writable watchlists
 - explicit hosted model/provider control
-- a deployment-specific auth and persistence boundary
+- your own private-endpoint credentials and your own MongoDB for saved data
+  such as watchlists
 
 At minimum, define:
 
@@ -87,7 +83,6 @@ At minimum, define:
 
 ## Hosted Agent Operational Notes
 
-- Restart the server after changing saved model-manager state.
 - Sessions pin a resolved `provider/model` on creation, so new env changes do
   not silently rewrite existing sessions.
 
@@ -99,9 +94,6 @@ GitHub Pages workflow:
 - site config: `mkdocs.yml`
 - local preview: `mkdocs serve`
 - CI build/deploy: `.github/workflows/docs-pages.yml`
-
-That keeps the docs static-hostable on GitHub without depending on a separate
-publish repo or docs SaaS.
 
 ### GitHub Pages Source
 
@@ -119,8 +111,7 @@ For this workflow to take over, switch the repository once in:
 3. `Build and deployment`
 4. `Source = GitHub Actions`
 
-If that switch is not made, `actions/deploy-pages` may fail with a `404`, and
-the old branch-based README site will continue to be served.
+If that switch is not made, `actions/deploy-pages` may fail with a `404`.
 
 ## Related Docs
 

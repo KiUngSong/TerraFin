@@ -9,8 +9,6 @@ read_when:
 
 # Agent Architecture
 
-This document is for maintainers.
-
 TerraFin can be used by an agent in two ways:
 
 - **TerraFin's own agent (hosted runtime).** TerraFin runs the model loop
@@ -23,8 +21,6 @@ The main rule is simple:
 
 > Do not create an agent-only shortcut path that bypasses TerraFin's real data,
 > chart, and analysis pipeline.
-
-Both ways sit on top of the same shared capability layer.
 
 !!! note "Attribution"
     - The provider/model registry and model-management CLI were inspired by
@@ -51,7 +47,7 @@ Two controllers sit on top:
 - **External agent.** Another system owns the model loop and calls TerraFin
   through Python, CLI, or HTTP adapters.
 
-The unification point is the capability layer, not the LLM loop. The
+The two controllers share the capability layer, not the model loop. The
 capability layer plays the role an MCP server plays for MCP clients: one typed
 capability set, exposed the same way to both controllers.
 
@@ -67,8 +63,9 @@ Rules:
 
 - keep inputs typed
 - keep outputs typed
-- preserve top-level `processing`
-- preserve chart/session semantics
+- keep the top-level `processing` field, which reports the requested and
+  resolved depth, the loaded date range, and whether older data exists
+- bind a chart a capability opens to the caller's session id
 
 ### Session and context layer
 
@@ -81,8 +78,8 @@ The runtime owns session-scoped state through `TerraFinAgentSession` and
 - task and artifact references
 - session ids that stay stable across transports
 
-Conversation history is not another mutable session blob. Transcripts are
-append-only and stored apart from the runtime session record.
+Conversation history is not kept in the runtime session record. Transcripts are
+append-only and stored apart from it.
 
 ### Task layer
 
@@ -123,16 +120,14 @@ This layer exists only for the hosted runtime. It:
 - normalizes the transcript before each provider call
 - compacts context before the provider rejects the prompt
 
-External agents do not need TerraFin to own this layer.
-
 ### Orchestrator + persona subagents
 
 `terrafin-assistant` is the **orchestrator**.
 
 - Its own LLM decides, each turn, whether an investor lens would help.
-- The three personas are exposed to it as tools (`consult_warren_buffett`,
-  `consult_howard_marks`, `consult_stanley_druckenmiller`), not as a
-  pre-route.
+- The three personas are tools it may call (`consult_warren_buffett`,
+  `consult_howard_marks`, `consult_stanley_druckenmiller`). No router picks a
+  persona before the model runs.
 
 #### Level 1: orchestrator loop
 
@@ -246,7 +241,6 @@ The persona's tools:
 
 `confidence` is a number the persona writes, not a calculated metric.
 
-- Treat `confidence` as the persona's own view of its evidence strength.
 - The memo schema lowers `confidence` when a high-confidence memo cites
   nothing, and appends a note to the thesis saying why.
 - A separate persona-fit check can ask the persona to revise a memo that does
@@ -255,15 +249,15 @@ The persona's tools:
 #### Invariants
 
 - **One visible assistant.** The user only sees the orchestrator's reply.
-  Persona sessions are never surfaced.
 - **Personas cannot recurse.** Hidden persona sessions do not get
   `consult_*` tools.
 - **Structured handoff only.** Personas finish through the memo tool, never
   through free-form prose, so the orchestrator gets typed fields.
 - **Shared view context.** Personas see the same ticker, filing, or page the
   user is looking at.
-- **Loop guard.** The hosted loop short-circuits a tool call repeated with
-  the same arguments within a turn.
+- **Loop guard.** The hosted loop does not run a third identical call (same
+  tool, same arguments) in one turn. The model gets a note to change course
+  instead.
 
 ### Transport adapters
 
@@ -301,6 +295,7 @@ Paths are under `src/TerraFin/`. New code should import from these packages.
 | `agent/tools/` | hosted tool adapter and tool execution |
 | `agent/guru/` | persona subagent runner, memo schema, consult tools, persona YAMLs |
 | `agent/deepresearch/` | the [deep research](deep-research.md) agent loop and its document reader, on by default (`TERRAFIN_AGENT_DEEPRESEARCH_ENABLED=0` turns it off) |
+| `agent/memory/` | [memory](memory.md) store, service and turn hook |
 | `agent/cli/` | `terrafin-agent` CLI |
 | `interface/agent/data_routes.py` | HTTP adapter |
 | `interface/frontend/src/agent/GlobalAgentWidget.tsx` | browser widget |
@@ -313,13 +308,13 @@ Paths are under `src/TerraFin/`. New code should import from these packages.
   tools, `current_view_context`, `open_chart`, `read_tool_result`, `ask_user`,
   and `deep_research`, which runs only as a background task.
 - Do not let HTTP, CLI, and Python semantics drift away from the same capability layer.
-- Do not treat chart-opening as a toy path if agents can create chart artifacts.
+- Open agent charts through the chart page's own routes and session, never a separate chart path.
 - Do not overbuild remote or multi-agent orchestration before local capability-layer semantics are solid.
-- Do not expose hidden guru roles as a product picker unless the product
-  direction explicitly changes.
-- Keep the guru handoff structured. Do not recover it from prose with regex.
-- Do not put a regex router in front of the main assistant. The
-  orchestrator's own LLM decides when to consult a persona.
+- **Guru personas**
+    - Do not expose hidden guru roles as a product picker.
+    - Keep the guru handoff structured. Do not recover it from prose with regex.
+    - Do not put a regex router in front of the main assistant. The
+      orchestrator's own LLM decides when to consult a persona.
 
 ## Read next
 

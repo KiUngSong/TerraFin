@@ -14,9 +14,8 @@ Package paths on this page drop the leading `src/TerraFin/`: `data/` means `src/
 TerraFin's hosted assistant has a small built-in model manager, the
 `terrafin-agent models ...` CLI.
 
-It exists for the same reason as in OpenClaw: the provider runtime is easier to
-use when people can inspect models, save credentials, and switch defaults
-without editing `.env` every time.
+It lets you list models, save credentials and switch the default model
+without editing `.env`.
 
 ## Attribution
 
@@ -24,14 +23,6 @@ OpenClaw inspired these parts of TerraFin's model-management UX:
 
 - canonical `provider/model` refs
 - the `models list/current/use/auth ...` command shape
-
-These parts are TerraFin-specific:
-
-- the saved state format in `.terrafin/agent-models.json`
-- runtime resolution order between env vars, saved state, and legacy OpenAI
-  config
-- how the chosen model binds into TerraFin's hosted runtime, session metadata,
-  widget, and FastAPI routes
 
 Implementation lives in TerraFin's own code:
 
@@ -42,10 +33,6 @@ Implementation lives in TerraFin's own code:
 - `agent/models/providers/anthropic.py`
 - `agent/models/providers/google.py`
 - `agent/models/providers/openai.py`
-
-The old top-level paths (`agent/model_management.py`, `agent/model_runtime.py`,
-`agent/providers/*`) remain as compatibility shims that re-export the new
-locations.
 
 ## What it manages
 
@@ -71,8 +58,6 @@ Provider credentials follow the same pattern:
 
 1. provider env vars such as `OPENAI_API_KEY`, `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`
 2. saved CLI credentials in `.terrafin/agent-models.json`
-
-Env vars win when both are present.
 
 ## Common commands
 
@@ -130,9 +115,6 @@ cd src/TerraFin/interface
 python server.py restart
 ```
 
-The CLI updates the saved state immediately, but a running hosted runtime keeps
-its provider clients and default model selection in memory until restart.
-
 ## When to still use env vars
 
 Env vars are still the right choice when:
@@ -140,6 +122,3 @@ Env vars are still the right choice when:
 - you are deploying TerraFin in CI, Docker, or a hosted environment
 - secrets should come from an operator-managed secret store
 - you want explicit per-process overrides
-
-For local development and day-to-day switching, `terrafin-agent models ...` is
-usually the easier path.

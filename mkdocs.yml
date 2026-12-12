@@ -101,6 +101,8 @@ nav:
       - Overview: harness/index.md
       - The Agent Loop: harness/loop.md
       - Deep Research: harness/deep-research.md
+      - Memory: harness/memory.md
+      - Memory Design: harness/memory-design.md
       - Hosted Runtime: harness/hosted-runtime.md
       - Architecture and Personas: harness/architecture.md
   - Product Guides:

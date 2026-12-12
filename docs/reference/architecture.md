@@ -24,23 +24,26 @@ Routes / Agent / Frontend
    ├── FRED            (economic indicators)
    ├── market indicator (VIX, MOVE, ...)
    ├── economic        (UNRATE, M2, derived indicators)
-   ├── private_access  (CAPE, fear/greed, breadth, P/E spread — HTTP to sibling DataFactory)
+   ├── private_access  (CAPE, fear/greed, breadth, P/E spread — HTTP to a private data server)
    ├── SEC EDGAR       (filings, 13F)
    └── corporate       (yfinance fundamentals)
 ```
 
 ## Signal pipeline
 
-Signals (`name`, `ticker`, `severity`, `message`, `snapshot`) flow into
-TerraFin from two directions, sharing one dataclass.
+Signals flow into TerraFin from two directions. Each side has its own type,
+with similar fields.
 
 - **Pull side:** `analytics/analysis/patterns/`.
     - Call `evaluate(ticker, ohlc)` to get any patterns that match the latest bar.
+    - Each match is a `Signal` dataclass (`name`, `ticker`, `severity`,
+      `message`, `snapshot`).
     - Used by the agent flow, weekly reports and ad-hoc backtests.
 - **Push side:** `interface/infra/monitor/`.
-    - An external realtime monitor service (DataFactory) holds a broker
-      WebSocket open and runs intraday detectors.
-    - It POSTs each fired event to `/signals/api/signal`.
+    - An external realtime monitor service holds a broker WebSocket open and
+      runs intraday detectors.
+    - It POSTs each fired event to `/signals/api/signal` as an `InboundSignal`
+      (`data/contracts/signal_provider.py`).
     - TerraFin HMAC-verifies and dedupes the event, then forwards it to the
       user's Telegram via `interface/infra/channels/`.
 

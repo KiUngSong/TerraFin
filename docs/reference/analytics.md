@@ -21,15 +21,6 @@ of:
 - standalone analysis modules that are available from Python but not yet exposed
   as first-class interface pages or REST endpoints
 
-Integration today:
-
-- The stable product-facing surface is the chart overlay set plus the
-  agent-accessible technical indicators.
-- DCF and GEX (options) are also first-class: both have dedicated UI pages and
-  REST endpoints.
-- Portfolio optimization, spectral helpers, and GBM simulation are usable from
-  Python but are still standalone or experimental from a UI/API perspective.
-
 ## Base utilities
 
 `get_returns(df: TimeSeriesDataFrame)` in
@@ -37,10 +28,6 @@ Integration today:
 daily percentage returns with `NaN` rows removed.
 
 ## Technical analysis
-
-The technical package is the most mature part of analytics. Most functions are
-pure list-based helpers, which makes them easy to reuse from APIs, notebooks,
-and adapter code.
 
 ### Core indicator contract
 
@@ -64,7 +51,7 @@ Most technical functions:
 | `mandelbrot_fractal_dimension` | `analytics/analysis/technical/mandelbrot.py` | `mandelbrot_fractal_dimension(closes, window=65)` | `(offset, values)` — rolling path-complexity score in [1, 2], where lower is smoother / more fragile and higher is choppier / more anti-fragile. The function default is `window=65`; TerraFin's chart calls it with `window=130` explicitly and renders that line by default. Agent consumers can request 65, 130, and 260 explicitly. |
 | `percentile_rank` | `analytics/analysis/technical/vol_regime.py` | `percentile_rank(values, window=126)` | `(offset, ranks)` — rolling min-max rank in [0, 100] |
 | `vol_regime` | `analytics/analysis/technical/vol_regime.py` | `vol_regime(values, window=126, entry_threshold=20.0, exit_threshold=80.0)` | `(offset, regimes)` — 1=stable, 0=unstable with hysteresis |
-| `lppl` | `analytics/analysis/technical/lppl.py` | `lppl(closes, n_windows=33, min_window=50, max_window=750, window_step=5, max_iter=45, seed=42)` | `LPPLResult` — confidence, full-series fit, qualifying sub-window fits. Pass `n_windows=None` to use the full article ladder (750→50 in 5-day steps). |
+| `lppl` | `analytics/analysis/technical/lppl.py` | `lppl(closes, n_windows=33, min_window=50, max_window=750, window_step=5, max_iter=45, seed=42)` | `LPPLResult` — confidence, full-series fit, qualifying sub-window fits. Pass `n_windows=None` to fit every window from the LPPL source article: 750 down to 50 trading days in 5-day steps. |
 
 `analytics/analysis/technical/macd.py` also exposes `ema(values, span)` as a reusable helper.
 
@@ -93,7 +80,7 @@ These are currently standalone helpers rather than chart overlays.
 ## Fundamental analysis
 
 Fundamental analysis lives under `analytics/analysis/fundamental/`.
-DCF now lives in the dedicated package `analytics/analysis/fundamental/dcf/`.
+DCF lives in the dedicated package `analytics/analysis/fundamental/dcf/`.
 
 | Entry point | Purpose |
 |-------------|---------|
@@ -127,7 +114,6 @@ Risk analysis lives under `analytics/analysis/risk/`.
 | `estimate_beta_5y_monthly_adjusted(symbol)` | Compute the adjusted companion beta that shrinks toward `1.0` |
 | `select_default_benchmark(symbol)` | Resolve the exchange-aware benchmark TerraFin uses for beta |
 
-- This package is currently Python-first.
 - `beta_5y_monthly` is used as the stock DCF and reverse DCF fallback when
   provider beta is unavailable.
 - Stock Analysis also exposes `GET /stock/api/beta-estimate?ticker=...` for the
@@ -149,9 +135,9 @@ GEX is a first-class API feature:
 
 - Per-ticker GEX is served by `/stock/api/gex?ticker=` and rendered in a panel
   on the Stock Analysis page.
-- SPX-specific GEX is served by `/terminal/api/gex/spx` and
-  `/terminal/api/gex/spx/history` and rendered as an accordion panel on the
-  Market Insights page.
+- The Market Insights page shows SPX GEX from the same route,
+  `/stock/api/gex?ticker=SPX`. Daily SPX GEX history is served by
+  `/terminal/api/spx-gex-history`.
 
 ## Market data modules
 
@@ -170,24 +156,18 @@ Portfolio optimization lives under `analytics/analysis/portfolio/`.
 | `black_litterman(...)` | Run a Black-Litterman allocation workflow |
 | `BLOutput` | Dataclass with prior/posterior returns and weights |
 
-This is implemented as a standalone computation module rather than a UI feature.
-
 ## Pattern signals
 
-`analytics/analysis/patterns/` is the systematic, rules-based pattern catalog:
-the "do any of these named market conditions match the latest bar?" surface.
+`analytics/analysis/patterns/` holds named, rule-based patterns and reports
+which ones match the latest bar.
 
 - `analytics/analysis/technical/` exposes primitives (RSI value, MACD line).
 - `analytics/analysis/patterns/` evaluates whether a *named pattern* fires:
   `CAPITULATION_BOTTOM`, `MA_GOLDEN_CROSS`, `WYCKOFF_SPRING`,
   `52W_NEW_HIGH`, etc.
-- Each pattern returns zero or more `Signal` objects
-  (`name`, `ticker`, `severity`, `message`, `snapshot`).
-- Each pattern is stateless: same input frame, same verdict.
-
-This is the quantitative-investing layer of TerraFin: pattern-as-hypothesis,
-backtested for forward-return edge, then wired into agent reports or pushed
-through the realtime monitor.
+    - Each pattern returns zero or more `Signal` objects
+      (`name`, `ticker`, `severity`, `message`, `snapshot`).
+    - Each pattern is stateless: same input frame, same verdict.
 
 ### Pattern schools
 
@@ -197,7 +177,6 @@ Modules are split by methodology so a new pattern lands in an obvious file.
 |--------|----------|
 | `trend` | 50/200 MA cross, MA50 cross, Minervini trend template, Faber 10-month TAA |
 | `breakout` | Bollinger / Donchian (50, weekly 52) breakout, BB squeeze release, swing-pivot break, Darvas box, NR7 / Inside Bar, Keltner channel, 52-week high proximity, Wyckoff Spring / Upthrust |
-| `meanrev` | RSI overbought / oversold, Connors RSI(2) dip in uptrend |
 | `momentum` | MACD signal-line cross, Coppock curve (monthly) |
 | `meanrev` | RSI(14) crossing into overbought / oversold, daily and weekly |
 | `volume` | Capitulation bottom (Wyckoff selling climax), OBV divergence, Chaikin Money Flow, Money Flow Index |
@@ -215,12 +194,12 @@ caller wants a narrower scan.
 
 ### Regime gates
 
-- A few patterns consult `spy_trend_ok(50)` from `analytics/analysis/patterns/_base.py`,
-  a day-cached "is SPY above its 50-day SMA" flag.
-- Bullish-entry patterns (`MINERVINI_TEMPLATE`, `52W_NEW_HIGH`) suppress fires
-  when the broad market is in primary downtrend.
-- The gate was added after bear-period backtests showed those patterns producing
-  negative-edge fires across GFC 2008, COVID 2020, and the 2022 bear.
+- `MINERVINI_TEMPLATE`, `52W_NEW_HIGH` and `WEEKLY_NEW_HIGH` do not fire while
+  the ticker's home index closes at or below its 50-day SMA.
+    - The index is SPY for US tickers and KOSPI or KOSDAQ for Korean ones.
+    - `venue_trend_ok(ticker, 50)` in `analytics/analysis/patterns/_base.py`
+      makes the check and caches it per index per day.
+    - If the index data is unavailable, the pattern still fires.
 
 ### Pull vs push: same `Signal`, different trigger
 
@@ -287,24 +266,20 @@ Simulation lives under `analytics/simulation/`.
 |-------------|---------|
 | `run_base_gbm(time_series_df, num_simulation=100, pred_ratio=0.2)` | Simulate price paths with geometric Brownian motion |
 
-The simulation helper is available from Python and notebook workflows.
-
 ## Integration status
-
-This is the quickest way to understand what is already connected to the product:
 
 | Area | Status |
 |------|--------|
 | Chart auto-overlays | Stable |
 | Agent API indicators | Stable |
 | DCF | Stable on-demand UI/API feature in Market Insights and Stock Analysis |
-| GEX (options) | Stable — `/stock/api/gex` per-ticker panel on Stock Analysis; `/terminal/api/gex/spx` SPX accordion panel on Market Insights |
+| GEX (options) | Stable — `/stock/api/gex` per-ticker panel on Stock Analysis; the same route with `ticker=SPX` on Market Insights |
 | Portfolio optimization / GBM | Standalone, not yet first-class UI/API features |
 | Risk beta toolkit | Partially integrated — used as the stock DCF fallback and exposed through the stock beta-estimate API |
 | Trend signal (Delta-Straddle) | Stable — chart overlay and agent API |
 | Mandelbrot Fractal Dimension | Stable — chart overlay and agent API |
 | Vol regime (percentile rank + hysteresis) | Stable — chart overlay and agent API |
-| LPPL (Bubble detection) | Calibrated default active in chart overlay and agent API; full article ladder remains available in the analytics helper for research/debug runs |
+| LPPL (Bubble detection) | Calibrated default active in chart overlay and agent API; the full window set from the LPPL source article (750 down to 50 trading days in 5-day steps) remains available in the analytics helper for research/debug runs |
 | Spectral analysis | Experimental helper |
 | Chart similarity search | Stable agent API (`similarity_search`); notebook demo available |
 | Notebook demos | Supported but manual-only, not product-critical regression coverage |

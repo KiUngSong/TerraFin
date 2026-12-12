@@ -17,7 +17,8 @@ TerraFin's chart system is built around one shared idea:
 - the backend owns session-scoped chart state
 - the frontend renders one long-lived chart instance per session
 - named-series pages use progressive history loading
-- raw dataframe writes use the same session model, but start as complete
+- a dataframe written directly uses the same session model, but is marked as
+  full history, so the chart never fetches older data for it
 
 That gives TerraFin one chart engine with different entry points:
 
@@ -50,8 +51,10 @@ Unless a caller says otherwise, the backend uses the `default` session.
 
 There are two response shapes:
 
-- bootstrap responses return `snapshot + historyBySeries`
-- warm updates return `mutation + historyBySeries`
+- a request that sets up the chart returns the whole chart state (`snapshot`)
+  plus `historyBySeries`
+- a request that adds or removes a series on a loaded chart returns only what
+  changed (`mutation`) plus `historyBySeries`
 
 For raw dataframe writes, TerraFin treats the series as "complete from start".
 For progressive named-series loads, TerraFin starts with a recent seed window
@@ -60,8 +63,7 @@ and fills older history in later.
 ### 3. The chart instance stays mounted
 
 The React chart layer keeps one lightweight-charts instance alive and applies
-payload changes incrementally. TerraFin no longer relies on page-level chart
-remounts as the normal update path.
+payload changes incrementally.
 
 ## End-to-end processing flow
 
@@ -101,8 +103,9 @@ The chart routes format source data with:
 - `build_multi_payload_from_items(...)`
 - `format_series_item(...)`
 
-The source payload is the pre-view-transform representation. TerraFin keeps
-that source in session so later view changes can be rebuilt deterministically.
+The source payload is the data before conversion to the selected timeframe.
+The session keeps it, so switching from daily to weekly rebuilds from the
+original data.
 
 ### D. View transform
 
@@ -142,19 +145,13 @@ The main responsibilities are:
 
 ## Agent consumers use the same optimized history path
 
-The agent layer in `agent/service/service.py` does not bypass chart
-processing decisions for market and macro series.
-
-Instead, it reuses the same core ingredients:
+The agent layer in `agent/service/` loads and transforms market and macro
+series with the same functions the chart uses:
 
 - progressive history acquisition through `get_recent_history(...)`
 - complete-history fallback through `get(...)`
 - chart-style `apply_view(...)`
 - the shared indicator adapters used by chart overlays
-
-So an agent asking for `weekly` AAPL data and a user looking at the same
-symbol in the chart work from the same transform and indicator rules. The
-agent receives structured JSON, and the user sees pixels.
 
 Optional chart opening from `TerraFin.agent.TerraFinAgentClient.open_chart(...)`
 then hands off to the existing chart/session routes rather than inventing a
@@ -175,7 +172,7 @@ The frontend creates per-tab session ids in
 - each browser tab gets one tab id
 - each page scope prefixes that tab id, for example `chart-page:<tab-id>`
 
-That prevents hidden cross-page churn between:
+So these pages in one tab never overwrite each other's chart:
 
 - chart page
 - Stock Analysis
@@ -188,7 +185,7 @@ embedded or notebook flows that must open a specific pre-seeded backend session.
 
 ### Notebook behavior
 
-`display_chart_notebook(...)` in `interface/pages/chart/client.py` now:
+`display_chart_notebook(...)` in `interface/pages/chart/client.py`:
 
 1. waits for `/ready`
 2. starts the server if needed
@@ -243,8 +240,8 @@ This path is used by:
 
 ## Progressive history model
 
-TerraFin's progressive-history model is staged hydration, not transport-level
-streaming.
+TerraFin loads history in two requests: the recent 3 years first, then older
+data. It does not stream over one open connection.
 
 Current default behavior:
 
@@ -315,17 +312,16 @@ Stock Analysis is chart-first:
 
 Market Insights uses the same TerraFin chart, not a separate chart stack.
 
-Its macro quick-pick flow now uses the same shared chart contract as Stock
+Its macro quick-pick flow uses the same shared chart contract as Stock
 Analysis:
 
 - `POST /chart/api/chart-series/progressive/set` for initial seed
-- `POST /chart/api/chart-series/add` for warm add
-- `POST /chart/api/chart-series/remove` for warm remove
+- `POST /chart/api/chart-series/add` to add a series to a chart that is
+  already loaded
+- `POST /chart/api/chart-series/remove` to remove one
 
 - `/market-insights/api/macro-info` remains as a thin page-specific helper for
   the focused header block.
-- The chart session itself is no longer managed by separate Market Insights
-  chart endpoints.
 
 ## Cache interaction
 
@@ -336,8 +332,6 @@ The important chart-facing behavior is:
 
 - memory caches can satisfy recent or full history directly
 - `yfinance_v2` stores typed on-disk artifacts under `~/.terrafin/cache/`
-- recent seeds can come from the tail of a full artifact without reconstructing
-  the whole dataset eagerly
 - backfill uses the full artifact or a full upstream download
 
 See [caching.md](caching.md) for the exact cache layout.
@@ -374,15 +368,13 @@ snapshot rebuild. Also check indicator-cache reuse and provider cache hits.
 - TerraFin renders custom chart series **declaratively: you never write chart
   code to add one.**
 - A custom indicator is a single JSON-serializable *spec*.
-- `interface/pages/chart/custom_indicators.py` reads the spec and turns it into
-  a formatted series with one generic executor.
-- A spec says only "read collection X / field(s) Y and plot it". It never
-  carries data.
+    - `interface/pages/chart/custom_indicators.py` reads the spec and turns it into
+      a formatted series with one generic executor.
+    - A spec says only "read collection X / field(s) Y and plot it". It never
+      carries data.
 - **The spec is the dashboard USER's private customization. The data lives in
   Mongo, populated by whatever pipeline the user runs.**
-- A data producer (e.g. DataFactory) only writes the *data collection* a spec
-  reads. It never owns or defines specs.
-- Concrete specs are **not** committed to this open-core repo.
+    - Concrete specs are **not** committed to this open-core repo.
 
 Specs merge from three layers (later wins by `name`):
 
@@ -393,7 +385,7 @@ Specs merge from three layers (later wins by `name`):
       `default_indicators.json` and edit it to preload your own indicators
       locally.
 2. **`market_data.indicator_specs`** (Mongo): specs added dynamically (e.g. via
-   a UI). This holds *specs*, not data. A data pipeline never writes here.
+   a UI). This holds *specs*, not data.
 3. A local JSON list (`TERRAFIN_INDICATORS_PATH`, else
    `<state-dir>/indicators.json`): where a user adds their own indicators.
 
@@ -413,23 +405,22 @@ Specs merge from three layers (later wins by `name`):
 }
 ```
 
-- **`line`** specs need a `value_field` (one precomputed column) and render as a
-  hidden overlay-scale line in the price pane, like any other indicator.
-- **`band`** specs need `fields` mapping exactly `pos/neu/neg`. A band is the
-  one series type that gets its **own pane** (`ownScale`) with a
-  `price_scale_id`.
+- **Series types**
+    - **`line`** specs need a `value_field` (one precomputed column) and render as a
+      hidden overlay-scale line in the price pane, like any other indicator.
+    - **`band`** specs need `fields` mapping exactly `pos/neu/neg`. A band is the
+      one series type that gets its **own pane** (`ownScale`) with a
+      `price_scale_id`.
 - All transforms (moving averages, ratios, entropy, …) are **precomputed by the
   producer's ETL**. The executor only queries, maps fields, and formats.
-- A smoothed line = a precomputed `*_ma20` column, not chart-side math.
+    - A smoothed line = a precomputed `*_ma20` column, not chart-side math.
 - Editing `custom_indicators.py` (the engine) is warranted **only** to add a
-  brand-new `series_type` to the executor (as `band` once was).
-- A new line/band over an existing field is JSON-only.
+  brand-new `series_type` to the executor.
 - **Ownership boundary:**
     - The **user** owns the spec (the JSON above).
-    - A **data producer** (DataFactory, etc.) only *populates the Mongo data
+    - A **data producer**, such as a private data server, only *populates the Mongo data
       collection* the spec reads (`news_sentiment.conviction` here). It never
       defines or registers a spec.
-    - Spec = TerraFin JSON. Data = Mongo, pipeline-filled.
     - Don't put specs in a producer repo.
 
 ## See also

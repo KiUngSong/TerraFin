@@ -7,8 +7,6 @@ summary: Local workflow for code, docs, tests, notebooks, and frontend changes.
 
 Package paths on this page drop the leading `src/TerraFin/`: `data/` means `src/TerraFin/data/`.
 
-This page is the maintainer-facing companion to the product docs.
-
 ## Repo Layout
 
 | Path | Purpose |

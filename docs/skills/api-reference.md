@@ -6,7 +6,6 @@ summary: Route map for TerraFin's page APIs, chart APIs, and hosted assistant AP
 # API Reference
 
 - TerraFin serves one FastAPI application with several route families.
-- This page is the quick route map.
 - The deeper behavior and state model live in [Interface Overview](../guides/interface.md).
 - OpenAPI is available at `/openapi.json`.
 
@@ -31,13 +30,14 @@ Key routes:
 - `POST /chart/api/chart-view`
 - `GET /chart/api/chart-selection`
 - `POST /chart/api/chart-selection`
-- `POST /chart/api/chart-series/add`
-- `POST /chart/api/chart-series/set`
-- `POST /chart/api/chart-series/progressive/set`
-- `POST /chart/api/chart-series/progressive/backfill`
-- `POST /chart/api/chart-series/remove`
-- `GET /chart/api/chart-series/names`
-- `GET /chart/api/chart-series/search`
+- Series routes:
+    - `POST /chart/api/chart-series/add`
+    - `POST /chart/api/chart-series/set`
+    - `POST /chart/api/chart-series/progressive/set`
+    - `POST /chart/api/chart-series/progressive/backfill`
+    - `POST /chart/api/chart-series/remove`
+    - `GET /chart/api/chart-series/names`
+    - `GET /chart/api/chart-series/search`
 
 ## Terminal
 
@@ -49,8 +49,8 @@ payloads.
 - Current widget contract and private-access fallback behavior: see
   [Interface Overview](../guides/interface.md).
 - Watchlist routes: listed in the [Watchlist](#watchlist) section below.
-- SPX GEX snapshot: `GET /terminal/api/gex/spx`
-- SPX GEX history: `GET /terminal/api/gex/spx/history`
+- SPX GEX snapshot: `GET /stock/api/gex?ticker=SPX`
+- SPX GEX history: `GET /terminal/api/spx-gex-history`
 
 ## Watchlist
 
@@ -93,13 +93,10 @@ Representative routes include:
   derived inputs. Beyond the existing `baseCashFlowPerShare`, `baseGrowthPct`,
   `terminalGrowthPct`, `beta`, `equityRiskPremiumPct`, `currentPrice` fields, the
   body supports:
-    - `projectionYears` (5 | 10 | 15): explicit DCF horizon. Treasury rate curve
-      is sized to match.
+    - `projectionYears` (5 | 10 | 15): explicit DCF horizon.
     - `fcfBaseSource` (`auto` | `3yr_avg` | `ttm` | `latest_annual`): picks the
       base FCF/share.
         - `auto` cascades 3yr_avg → annual → ttm. Default is `auto`.
-        - `autoSelectedSource` in the `/fcf-history` response uses different
-          string values (`quarterly_ttm`, `annual`). Do not pass it back here directly.
     - `breakevenYear`, `breakevenCashFlowPerShare`, `postBreakevenGrowthPct`:
       when all three are supplied, the model switches to **turnaround mode**.
         - The base FCF/share input becomes the *current* (possibly negative) FCF.
@@ -153,19 +150,22 @@ Prefix: `/agent/api/runtime/*`
 Core routes:
 
 - `GET /agent/api/runtime/agents`
-- `POST /agent/api/runtime/sessions`
-- `GET /agent/api/runtime/sessions`: list all sessions
-- `GET /agent/api/runtime/sessions/{session_id}`
-- `DELETE /agent/api/runtime/sessions/{session_id}`: archive session
-- `POST /agent/api/runtime/sessions/{session_id}/messages`
-- `POST /agent/api/runtime/sessions/{session_id}/interrupt`: stop the running turn. No further tool runs, and the next model call writes the answer.
-- `GET /agent/api/runtime/sessions/{session_id}/tasks`
-- `GET /agent/api/runtime/sessions/{session_id}/approvals`
-- `GET /agent/api/runtime/tasks/{task_id}`
-- `POST /agent/api/runtime/tasks/{task_id}/cancel`
-- `GET /agent/api/runtime/approvals/{approval_id}`
-- `POST /agent/api/runtime/approvals/{approval_id}/approve`
-- `POST /agent/api/runtime/approvals/{approval_id}/deny`
+- Session routes:
+    - `POST /agent/api/runtime/sessions`
+    - `GET /agent/api/runtime/sessions`: list all sessions
+    - `GET /agent/api/runtime/sessions/{session_id}`
+    - `DELETE /agent/api/runtime/sessions/{session_id}`: archive session
+    - `POST /agent/api/runtime/sessions/{session_id}/messages`
+    - `POST /agent/api/runtime/sessions/{session_id}/interrupt`: stop the running turn. No further tool runs, and the next model call writes the answer.
+    - `GET /agent/api/runtime/sessions/{session_id}/tasks`
+    - `GET /agent/api/runtime/sessions/{session_id}/approvals`
+- Task routes:
+    - `GET /agent/api/runtime/tasks/{task_id}`
+    - `POST /agent/api/runtime/tasks/{task_id}/cancel`
+- Approval routes:
+    - `GET /agent/api/runtime/approvals/{approval_id}`
+    - `POST /agent/api/runtime/approvals/{approval_id}/approve`
+    - `POST /agent/api/runtime/approvals/{approval_id}/deny`
 
 ## Session Model
 

@@ -5,7 +5,7 @@ summary: Environment-variable reference for TerraFin's server, data sources, pri
 
 # Configuration
 
-- TerraFin stays side-effect free on import.
+- Importing TerraFin does not load `.env`.
 - Runtime entrypoints such as `terrafin-agent` and
   `python src/TerraFin/interface/server.py ...` load `.env` themselves.
 - Notebooks and scripts should call `configure()` explicitly.
@@ -23,8 +23,6 @@ Provider credentials resolve in this order:
 
 1. provider env vars
 2. saved CLI credentials in `.terrafin/agent-models.json`
-
-Ops-managed env vars always override locally saved model-manager state.
 
 ## Core Server
 
@@ -79,7 +77,7 @@ For local development, the shortest path is:
 
 1. save model auth with `terrafin-agent models auth ...`
 2. keep `.env` for public data-source config only
-3. let `TERRAFIN_AGENT_MODEL_REF` stay unset unless you want a hard operator override
+3. let `TERRAFIN_AGENT_MODEL_REF` stay unset unless you want it to override the model saved with `terrafin-agent models use`
 
 For CI, Docker, or production:
 

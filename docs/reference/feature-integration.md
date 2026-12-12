@@ -27,16 +27,17 @@ Use this order of responsibility.
 
 ### 0. TerraFin is the canonical home for reusable logic
 
-First-class ("1군") reusable logic, such as indicator formulas, analysis
-functions and shared math, lives in **TerraFin**:
+Reusable logic, such as indicator formulas, analysis functions and shared
+math, lives in **TerraFin**:
 
-- The sibling repos (TerraFinPrivate recommendation/newsletter, DataFactory)
-  import it and never hand-reimplement it.
-- A sibling may keep a *secondary* ("2군") copy for its own pipeline.
-- Anything used as a primary primitive belongs in TerraFin.
-- Example: the shared oscillator fresh-entry test `entered_extreme`
-  (`analytics/analysis/patterns/_base.py`) is called by the RSI radar,
-  Connors, and MFI instead of each rolling its own crossing check.
+- Other repos, such as a private data server, import it instead of rewriting
+  it.
+    - Another repo may keep its own copy only for use inside its own pipeline.
+- Any function other code builds on belongs in TerraFin.
+- Example: `entered_extreme` (`analytics/analysis/patterns/_base.py`) checks
+  whether an oscillator crossed into an extreme zone within the last few bars.
+    - The RSI pattern (`patterns/meanrev.py`) calls it instead of writing its
+      own crossing check.
 
 ### 1. Data layer owns acquisition and normalization
 
@@ -56,10 +57,9 @@ Typical files:
 
 Important private-data rule:
 
-- if a private-source feature needs TerraFin's optimized chart serving, it must
-  be normalized into `TimeSeriesDataFrame`
-- if it does not normalize into `TimeSeriesDataFrame`, it stays a widget/card
-  payload and should not be treated as part of the progressive chart pipeline
+- a private-source feature can be a chart series, loading recent history first
+  and older history later, only if it is normalized into `TimeSeriesDataFrame`
+- otherwise it stays a widget/card payload
 
 ### 2. Analytics layer owns reusable computation
 
@@ -108,9 +108,9 @@ Typical files:
 
 - `agent/service/service.py` (capability methods)
 - `agent/contracts/schemas.py` (Pydantic response/request DTOs)
-- `agent/service/client.py` (old `agent/client.py` shim still resolves)
-- `agent/cli/tasks.py` (old `agent/tasks.py` shim still resolves)
-- `agent/cli/main.py` (old `agent/cli.py` is now the `agent/cli/` package)
+- `agent/service/client.py`
+- `agent/cli/tasks.py`
+- `agent/cli/main.py`
 - `interface/agent/data_routes.py`
 
 Important rule:
@@ -170,8 +170,7 @@ Then check these public surfaces:
 
 ### A1. Adding a new private series or data type — the contract-first flow
 
-Every new data type follows the same four steps. There is no "wrapper module"
-shortcut, and providers do not invent their own response shapes:
+Every new data type follows the same four steps:
 
 1. Define a contract in `data/contracts/` if no existing one fits
    (see [Data Layer › Contracts](data-layer.md#contracts) for the canonical
@@ -183,14 +182,11 @@ shortcut, and providers do not invent their own response shapes:
 
 For private-source data, the same flow applies:
 
-- The `private_access` HTTP server in the sibling
-  `~/Downloads/work/DataFactory` repo must shape its responses to the
-  TerraFin contracts.
+- A private data server that `private_access` calls must shape its responses
+  to the TerraFin contracts.
 - The contracts in this repo are the source of truth.
 
 ### A2. Private-source series vs private widget
-
-This distinction matters for scalability.
 
 Use `PrivateSeries` when:
 
@@ -218,11 +214,6 @@ Rules for `PrivateWidget`:
 - keep a simple cached JSON payload
 - do not force it into the chart pipeline
 - do not add chart-specific logic around it unless the product decision changes
-
-This is the main anti-sprawl rule for private data:
-
-- chart-optimized private data must enter TerraFin as `TimeSeriesDataFrame`
-- widget-only private data must stay outside the chart/progressive contract
 
 ### B. New indicator
 
@@ -324,7 +315,7 @@ When a feature becomes public, check each box deliberately.
 
 - `docs/skills/usage.md` updated if agent usage changed (recipe / disclosure prose only: the route summary table is auto-generated, see below)
 - `skills/terrafin/SKILL.md` recipe added / updated for the new feature (recipe prose only: the "Capability inventory" list is auto-generated)
-- `python scripts/generate-agent-artefacts.py` run to refresh the sentinel-bounded sections in SKILL.md and `usage.md`. CI guard: `pytest tests/agent/test_generated_artefacts_match.py` fails if you forget
+- `python scripts/generate-agent-artefacts.py` run to refresh the generated sections between the `generated:...:begin` and `:end` comments in SKILL.md and `usage.md`. CI guard: `pytest tests/agent/test_generated_artefacts_match.py` fails if you forget
 - `docs/guides/interface.md`, `docs/reference/data-layer.md`, `docs/reference/chart-architecture.md`, or `docs/reference/analytics.md` updated where appropriate
 - `README.md` updated if the feature changes the public product story
 
@@ -349,10 +340,8 @@ If no:
 
 - it can stay internal to the data or UI layer for now
 
-This is the main anti-drift rule:
-
-- public research capability should not exist only in the UI
-- public research capability should not exist only in the agent path
+A public research capability must exist in both the UI and the agent path,
+never in only one.
 
 ## Example: adding `RRP`
 
@@ -368,7 +357,7 @@ A good implementation order would be:
 
 ## Example: private-source `Fear & Greed` vs `CAPE`
 
-`Fear & Greed` is a good example of why this rule exists.
+`Fear & Greed` needs two shapes:
 
 - as a dashboard widget, it needs a latest-score payload
 - as a chartable series, it needs `TimeSeriesDataFrame` plus recent/backfill behavior
@@ -378,28 +367,27 @@ The scalable pattern is:
 - define one private series contract for the chartable time series
 - derive widget/card payloads from that series cache when possible
 
-`Net Breadth` now follows this pattern too: it remains a dashboard metric, but
+`Net Breadth` follows this pattern too: it remains a dashboard metric, but
 its chart/search exposure comes from a private series contract rather than from
 the widget payload.
 
 The same rule would apply if `CAPE` or `Trailing-Forward P/E Spread` become
 first-class chart series:
 
-- once they need optimized chart serving, they should be treated as
-  `PrivateSeries`
+- once the chart should load their recent history first and older history
+  later, they should be treated as `PrivateSeries`
 - until then, they can stay widget-oriented payloads
 
 ## Example: DCF turnaround mode (worked end-to-end)
 
-A real recent feature that touched every layer. Use this as a template when
-adding similar valuation/fundamental capabilities.
+Use this as a template when adding similar valuation/fundamental capabilities.
 
 - The goal: let users value companies whose current FCF is negative but whose
   thesis is a future turn (MOH, SK Hynix during cycle bottoms, biotech,
   restructuring stories).
-- The single-base × growth-curve DCF model gates these out at the
-  `base_cash_flow_per_share <= 0 → insufficient_data` check.
-- So the existing DCF cannot answer the user's question.
+- The standard DCF grows one base FCF per share at a growth rate. When that
+  base is zero or negative, it returns `insufficient_data`, so these companies
+  got no value.
 
 Layer-by-layer landing zone:
 
@@ -415,19 +403,19 @@ Layer-by-layer landing zone:
 | Agent service | `valuation()` accepts `projection_years`, `fcf_base_source`, and the three turnaround fields as keyword args. | `agent/service/service.py` |
 | Agent runtime | `valuation` capability description rewritten to teach the LLM when to use turnaround mode. Schema for new params in `agent/contracts/tool_contracts.py`. | `agent/runtime/capability.py`, `agent/contracts/tool_contracts.py` |
 | Agent HTTP | `GET /agent/api/valuation` and `/agent/api/fcf-history` HTTP routes (parity with internal tool). | `interface/agent/data_routes.py` |
-| Persona | Druckenmiller / Marks / Buffett persona YAML allowlists keep `valuation` accessible (the hidden broad-market override layer was deleted in this batch — YAML is now the single source of truth). | `agent/guru/personas/*.yaml` |
+| Persona | Druckenmiller / Marks / Buffett persona YAML allowlists keep `valuation` accessible. | `agent/guru/personas/*.yaml` |
 | Skill | New "DCF turnaround mode" recipe in SKILL.md with a copy-paste MOH example. | `skills/terrafin/SKILL.md` |
 | Docs | Turnaround math + base FCF source cascade in Analytics Notes. New POST fields documented in API Reference. New stock page layout + DCF Workbench controls in Interface Overview. | `docs/reference/analytics-notes.md`, `docs/skills/api-reference.md`, `docs/guides/interface.md` |
-| View context | Frontend publishes `turnaroundMode`, `breakevenYear`, etc. through the existing `publishAgentViewContext` so `current_view_context()` already exposes them — no separate work. | `interface/frontend/src/dcf/DcfWorkbench.tsx` (sanitizeStockFormState) |
+| View context | Frontend publishes `turnaroundMode`, `breakevenYear`, etc. through the existing `publishAgentViewContext` so `current_view_context()` already exposes them. | `interface/frontend/src/dcf/DcfWorkbench.tsx` (sanitizeStockFormState) |
 | Tests | Backend: `_build_turnaround_schedule` unit tests, `_select_stock_fcf_base` cascade tests, API route accepts override tests. Agent service test stub updated to pass kwargs through. Frontend: typecheck + build. | `tests/analytics/test_dcf_inputs.py`, `tests/interface/test_dcf_api.py`, `tests/agent/test_service.py` |
 
 The single most important discipline: **when you add a backend capability,
 always land the `/agent/api/*` route in the same PR.**
 
-- HTTP is the only surface that reaches most capabilities.
-- Without the route, an HTTP-only agent cannot see the feature at all.
-- If the capability truly cannot have a route, take the documented exemption
-  above rather than leaving the gap undeclared.
+- If the capability cannot have a route, set `http_route_path=None` with a
+  comment saying why.
+    - Also add its name to `CAPABILITIES_WITHOUT_ROUTE` in
+      `tests/agent/test_capability_parity.py`.
 
 ## Practical shortcut
 
@@ -437,8 +425,6 @@ If you are unsure where new logic belongs:
 - put reusable math in analytics
 - put session, view, and page composition in interface
 - put structured programmatic exposure in agent
-
-That separation keeps TerraFin fast to extend without creating duplicate logic paths.
 
 ## See also
 

@@ -38,7 +38,7 @@ Routes / Agent / Frontend
    ├── FRED            (economic indicators)
    ├── market indicator (VIX, MOVE, ...)
    ├── economic        (UNRATE, M2, derived indicators)
-   ├── private_access  (CAPE, fear/greed, breadth, P/E spread — HTTP to sibling DataFactory)
+   ├── private_access  (CAPE, fear/greed, breadth, P/E spread — HTTP to a private data server)
    ├── SEC EDGAR       (filings, 13F)
    └── corporate       (yfinance fundamentals)
 ```
@@ -55,23 +55,22 @@ capability.
   never call providers directly. They go through `DataFactory`.
 - **Caching is unified.** All caching goes through `CacheManager`. Providers
   themselves are pure fetchers.
-- **`private_access` must shape to TerraFin contracts.** The HTTP server in
-  the sibling `~/Downloads/work/DataFactory` repo MUST shape responses to
-  match the contracts in this repo. Contract definitions in
+- **`private_access` must shape to TerraFin contracts.** A private data server
+  that serves this endpoint MUST shape its responses to match the contracts in
+  this repo. Contract definitions in
   `data/contracts/` are the source of truth.
-- **Adding a new data type is a three-step pattern, no exceptions:**
-  1. Define a contract in `data/contracts/` (or reuse an existing one).
-  2. Write a provider that returns that contract.
-  3. Register the provider with `DataFactory`.
+- **Adding a new data type is a four-step pattern, no exceptions:**
+    1. Define a contract in `data/contracts/` (or reuse an existing one).
+    2. Write a provider that returns that contract.
+    3. Register the provider with `DataFactory`.
+    4. Cache through `CacheManager`, not a provider-local cache.
 
 ## Contracts
 
 Source: `data/contracts/` (canonical list in
 [`__init__.py`](https://github.com/KiUngSong/TerraFin/blob/main/src/TerraFin/data/contracts/__init__.py))
 
-Every provider's public return type is one of the contracts below. Each entry
-gives the file location, the key fields, the validation the contract enforces
-on construction, and one short example.
+Every provider's public return type is one of the contracts below.
 
 ### `TimeSeriesDataFrame`
 
@@ -115,8 +114,8 @@ on construction, and one short example.
 
 - Location: `data/contracts/statements.py`
 - `pd.DataFrame` subclass.
-- Columns are reporting-period dates (ISO strings or `pd.Timestamp`).
-- Rows are line items.
+    - Columns are reporting-period dates (ISO strings or `pd.Timestamp`).
+    - Rows are line items.
 - Required at construction: `statement_type` ∈ {`income`, `balance`,
   `cashflow`}, `period` ∈ {`annual`, `quarterly`}, `ticker`. Column-shape
   validation rejects non-date columns.
@@ -152,10 +151,9 @@ on construction, and one short example.
 - Frozen dataclass: `name`, `value` (number or string), `as_of`,
   optional `unit`, `change`, `change_pct`, `rating`, `metadata`.
 - Use for single-value scalar indicators (current Fear & Greed score, latest
-  CAPE, breadth-of-the-day) where a full time series isn't needed.
-- Example: dashboard fear/greed widget reads
-  `snapshot = factory.get_indicator("fear_greed")` and renders
-  `snapshot.value` and `snapshot.rating`.
+  CAPE, latest Dispersion Index) where a full time series isn't needed.
+- Example: `snapshot = factory.get_indicator_snapshot("fear_greed")` returns
+  the current Fear & Greed score in `snapshot.value` and `snapshot.rating`.
 
 ### `chart_output`
 
@@ -202,12 +200,13 @@ df.list_indicators()          # the whole catalog
 `resolve` is not `search_indicators`:
 
 - `resolve` matches exact names only.
-- `resolve` answers an unknown string with a fabricated stock row
-  (`"trea"` → `type: stock, name: TREA`).
-- **A caller that guesses gets a plausible wrong answer rather than a miss.**
+    - `resolve` answers an unknown string with a fabricated stock row
+      (`"trea"` → `type: stock, name: TREA`).
+    - **A caller that guesses gets a plausible wrong answer rather than a miss.**
 - `search_indicators` covers the three data-layer registries.
-- The chart's custom declarative indicators are registered in the interface
-  layer and are merged in by `ticker_search` alone.
+    - It does not return the chart's custom indicators, which are registered
+      in the interface layer.
+    - The `GET /api/ticker-search` route (`ticker_search`) does include them.
 
 Over HTTP the same lookup is `GET /agent/api/indicator-search?q=trea`.
 
@@ -232,12 +231,8 @@ they are returned.
 Two things that are easy to get wrong here:
 
 - **`period` accepts `30d` / `3m` / `5y` offsets plus `ytd` and `max`.**
-    - `max` means no lower bound:
-      `get_recent_history("Treasury-30Y", period="max")` returns 12,420 rows
-      back to 1977, against 7,531 for `30y`.
+    - `max` means no lower bound.
     - Parsing lives in one place, `data/periods.py`.
-    - The cutoff it returns carries the anchor's timezone, so it can be
-      compared against either a naive or an aware index.
 - **`get_indicator_snapshot(name)` is private-series only**, despite the
   general name.
     - It raises `Unknown indicator snapshot` for a market or economic name.
@@ -248,7 +243,7 @@ columns, with `time` as a column rather than the index.
 
 ## Output type conveniences
 
-The contract definitions above are the source of truth. In practice:
+In practice:
 
 - `TimeSeriesDataFrame.make_empty()` returns an empty frame with the canonical
   schema.
@@ -280,10 +275,6 @@ Registry locations:
 - Economic indicators: `data/providers/economic/registry.py`
 - Guru portfolio registry: `data/providers/corporate/filings/sec_edgar/guru_cik.json`
 
-The supported guru names for the 13F feature are maintained in the JSON
-registry above rather than hardcoded inline in Python, so additions and edits
-can stay data-backed and easier to review.
-
 If `TERRAFIN_SEC_USER_AGENT` is missing:
 
 - TerraFin still exposes the supported guru list.
@@ -293,56 +284,43 @@ If `TERRAFIN_SEC_USER_AGENT` is missing:
 
 ### Private access
 
-Private-access features are TerraFin's bridge beyond the public core:
+Private access lets TerraFin's existing pages and APIs show data from an
+authenticated endpoint that a deployment runs itself. That data is not part of
+the open-source release.
 
-- They let the same public interfaces connect to deployment-specific data and
-  operator-side workflows.
-- Those extensions are not part of the default open-source path.
-- They are intentional private-access extensions, not arbitrary hidden
-  features.
-- They provide one authenticated boundary where operator-managed deployments
-  can attach broader workflow-specific data.
-- Public/demo deployments continue to run on public providers and safe
-  fallbacks.
-- They serve proprietary or deployment-specific data behind an authenticated
-  endpoint.
-- They are optional. If the endpoint is unavailable, TerraFin may fall back to
+- Private access is optional. If the endpoint is unavailable, TerraFin may fall back to
   local file cache first, then to bundled fixtures or empty defaults,
   depending on the resource.
-- So local or private installs keep working without private credentials, with
-  reduced coverage for private dashboard data.
-- **Treat that fallback as an operational convenience for controlled
-  deployments, not as a blanket permission to serve cached restricted data
-  publicly.**
+    - So local or private installs keep working without private credentials, with
+      reduced coverage for private dashboard data.
+    - **Treat that fallback as an operational convenience for controlled
+      deployments, not as a blanket permission to serve cached restricted data
+      publicly.**
 
 **The boundary: what lives here, what does not.**
 
 - For any private source, TerraFin owns exactly two things: the **contract**
   (the shape it renders) and the **rendering**.
-- It never owns **acquisition or storage**. No collector, no source-specific
-  database, and no roster of producers belongs in this repo.
-- How the data is produced and where it is stored is the operator's concern,
-  behind the endpoint.
+- TerraFin never fetches or stores private data at its source. This repo has
+  no code that collects it, no source-specific database, and no list of the
+  services that produce it.
+    - How the data is produced and where it is stored is the operator's concern,
+      behind the endpoint.
 - TerraFin reads whatever conforms and shapes it for display.
 
-Three rules follow, and they keep the OSS boundary clean:
+Three rules follow:
 
 - **Minimal contracts.** Model only the fields the UI renders.
-    - Producer-side concerns (extraction confidence, provenance tiers,
-      per-source freshness windows, collection roster) do not belong in the
-      contract or the read path.
-    - A user just has to emit docs matching the contract. How they get them is
-      theirs to decide: this is finance data, and sources, budgets, and
-      pipelines differ per operator.
-- **Read-if-present.** Absence is part of the contract. When the endpoint
-  returns nothing (or is unset), the feature renders empty / dormant, never an
-  error and never a fabricated placeholder.
-- **Boundary smell test.** If a new private feature finds itself wanting a Mongo
-  store, a scraper, a model client, or a per-producer registry *inside TerraFin*,
-  it has crossed the boundary.
-    - That logic belongs in the operator/private repo (e.g. DataFactory + the
-      collector).
-    - TerraFin reads its output over the endpoint.
+    - Fields only the producer needs, such as extraction confidence,
+      provenance or per-source freshness, stay out of the contract and the
+      read path.
+- **Missing data renders empty.** When the endpoint returns nothing or is not
+  set, the feature renders empty. It never shows an error or a made-up
+  placeholder.
+- **Collection code stays out.** A private feature may need a Mongo store, a
+  scraper, a model client or a per-producer registry.
+    - Put that logic in the private data server that runs the endpoint.
+    - TerraFin only reads its output over the endpoint.
 
 Configuration via env vars:
 
@@ -381,7 +359,8 @@ Requirements:
 
 - normalize to `TimeSeriesDataFrame`
 - be usable through `DataFactory`
-- support `HistoryChunk` semantics if optimized chart serving is needed
+- return `HistoryChunk` if the chart should load recent history first and
+  older history later
 - share the same cache and progressive-history contract as other chartable series
 
 Examples:
@@ -407,18 +386,9 @@ Examples:
 - top-companies payloads
 - dashboard-only summaries that are not intended to become chart series
 
-The rule is:
-
-- if a private-source feature wants TerraFin's optimized chart serving, it must
-  enter the system as `TimeSeriesDataFrame`
-- otherwise it remains a widget payload and should not be forced into the chart
-  pipeline
-
 If TerraFin is deployed publicly:
 
 - Keep those private-source resources behind the authenticated endpoint.
-- Treat fallback caches as an operational convenience, not as redistribution
-  permission.
 - Public/demo deployments should rely on public providers and bundled
   public-safe fixtures, not warmed private-source caches.
 
@@ -458,16 +428,15 @@ values.
 Provider caches are described in [caching.md](caching.md). The short version:
 
 - public providers such as yfinance and FRED use in-memory plus file cache
-- yfinance also exposes progressive-history helpers backed by `yfinance_v2`
-  columnar artifacts for `3Y` seed + full-history backfill flows
-- guru portfolios use file cache and now participate in manager-driven invalidation
+    - yfinance also exposes progressive-history helpers backed by `yfinance_v2`
+      columnar artifacts for `3Y` seed + full-history backfill flows
+- guru portfolios use file cache and participate in manager-driven invalidation
 - private-access resources are also registered with the background cache manager
 - file cache sits under `~/.terrafin/cache/`
 
 When deploying TerraFin publicly, review private-access cache usage carefully:
 
 - Local cache can preserve previously fetched restricted data.
-- That does not make the data public-safe to serve.
 - **If a deployment mixes public traffic with private-source access, treat
   cache contents as potentially restricted** unless the upstream terms clearly
   allow that storage and display pattern.

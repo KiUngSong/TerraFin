@@ -7,9 +7,6 @@ summary: DCF and beta implementation notes that sit close to the analytics code 
 
 Package paths on this page drop the leading `src/TerraFin/`: `data/` means `src/TerraFin/data/`.
 
-These notes mirror the implementation guidance kept near the analytics code so
-maintainers can reach it from the formal docs site as well.
-
 ## DCF
 
 DCF code lives under `analytics/analysis/fundamental/dcf/`.
@@ -26,7 +23,7 @@ The index model is a year-end target model, not a spot fair-value model.
 Refresh `sp500_defaults.json` in this order:
 
 1. set a defensible public strategist target range
-2. refresh the nominal base-year EPS context
+2. refresh the base-year EPS (nominal)
 3. refresh the explicit growth fade schedule
 4. refresh payout and buyback assumptions
 5. refresh ERP and terminal discounting assumptions
@@ -68,11 +65,12 @@ explicit picks via the `fcf_base_source` override on `StockDCFOverrides`:
 | `latest_annual` | `_latest_annual_fcf` | First non-NaN annual FCF/share row. |
 | `ttm` | `_quarterly_ttm_fcf` | Sum of last 4 quarterly FCF rows; `None` if fewer than 4 valid quarters. |
 
-- The `auto` cascade prefers normalized over recent because DCF capitalizes the
-  base into perpetuity.
-- Single-period TTM can be distorted by working-capital swings or one-off capex.
-- McKinsey *Valuation* explicitly recommends a multi-year normalized FCF as the
-  DCF base.
+- `auto` prefers the 3-year average over the latest year. Every projected year
+  and the terminal value grow from the base FCF, so one unusual year would
+  distort the whole valuation.
+    - Single-period TTM can be distorted by working-capital swings or one-off capex.
+    - McKinsey *Valuation* explicitly recommends a multi-year normalized FCF as the
+      DCF base.
 - Explicit `latest_annual`/`ttm`/`3yr_avg` picks **do not fall back** when the
   chosen source has no data: the call returns `(None, "missing")` so the UI can
   surface an accurate insufficient-data message instead of silently using a
@@ -91,10 +89,10 @@ explicit picks via the `fcf_base_source` override on `StockDCFOverrides`:
 When all three turnaround fields are supplied (`breakeven_year`,
 `breakeven_cash_flow_per_share`, `post_breakeven_growth_pct`), the template
 builds an explicit per-year FCF schedule via `_build_turnaround_schedule()`
-instead of the single-base × growth-curve path. Schedule shape:
+instead of growing one base FCF at a growth rate. Schedule shape:
 
 - **Years 1 … breakeven_year**: linear interpolation from the *current* TTM
-  FCF/share (which may be negative: that's the whole point) to
+  FCF/share (which may be negative) to
   `breakeven_cash_flow_per_share` at year `breakeven_year`.
 - **Years breakeven_year+1 … horizon**: compound at `post_breakeven_growth_pct`
   with a linear fade toward `terminal_growth_pct` across the remaining years.
@@ -104,9 +102,9 @@ instead of the single-base × growth-curve path. Schedule shape:
 - **Status flips to `ready` when the year-N (horizon) FCF is positive.**
 - Otherwise the template stays at `insufficient_data` with an explanatory warning.
 
-Bear/base/bull scenario shifts in turnaround mode apply a cumulative
-year-over-year compounding bump (`growth_shift_pct` per year) so the three
-scenarios diverge meaningfully even on a user-supplied schedule.
+In turnaround mode, bear and bull scale year N of the schedule by (1 − 2%)^N
+and (1 + 2%)^N. So the three scenarios differ even on a schedule the user
+entered.
 
 Related defaults:
 
@@ -128,10 +126,10 @@ Override the automatic growth input when:
 Use turnaround mode (instead of overrides) when:
 
 - current FCF is negative but the investment thesis is on a future turn
-- you need the schedule's losses to count against intrinsic value rather than
-  being silently clipped to zero
+- you want early losses to reduce intrinsic value. Without turnaround mode, a
+  zero or negative base FCF returns `insufficient_data`.
 - you can name a defensible breakeven year, typically 1–5 for operational
-  turnarounds. A longer one is usually better modeled as a different framing.
+  turnarounds
 
 ## Beta
 

@@ -79,11 +79,10 @@ When you use the hosted assistant widget inside the interface:
 
 - chart, stock, market-insights, and DCF pages publish structured view context
 - the assistant can inspect that context with `current_view_context`
-- page state is available on demand rather than injected into every prompt
 
-So a prompt like “retrieve information on the top 10 companies in this
-portfolio” can resolve against the current page. The user does not have to
-restate the visible context.
+So for a prompt like “retrieve information on the top 10 companies in this
+portfolio” on Market Insights, the agent reads which investor's portfolio the
+page shows and its top holdings.
 
 ## Related Docs
 

@@ -149,9 +149,7 @@ Each page route respects `TERRAFIN_BASE_PATH`.
 
 Source: `interface/pages/chart/`
 
-The chart is TerraFin's main visualization surface.
-
-- It stores, per session: source payload, display payload, named series, pin
+- The chart stores, per session: source payload, display payload, named series, pin
   state, and per-series history metadata.
 - Stock Analysis, Market Insights, the chart page, and notebook helpers all use
   this same backend chart session model.
@@ -241,8 +239,9 @@ Source: `interface/pages/terminal/`
 Important boundary:
 
 - dashboard/widget payloads are not automatically chart-series contracts
-- if a private-source feature needs optimized chart serving, promote it into
-  the data layer as a `TimeSeriesDataFrame` series first
+- a private-source feature can be a chart series, loading recent history first
+  and older history later, only if the data layer normalizes it into a
+  `TimeSeriesDataFrame` first
 - otherwise keep it as a widget payload in `PrivateDataService`
 
 ### API endpoints
@@ -256,14 +255,7 @@ Important boundary:
 | `GET` | `/terminal/api/fear-greed` | Fear and Greed summary if available |
 | `GET` | `/terminal/api/cache-status` | Status of all registered cache sources |
 | `POST` | `/terminal/api/cache-refresh` | Refresh cache sources (`?force=bool`) |
-| `GET` | `/terminal/api/gex/spx` | SPX GEX live snapshot from CBOE options (regime, spot, zero-gamma, call/put walls, per-strike and per-expiration buckets) |
-| `GET` | `/terminal/api/gex/spx/history` | SPX GEX daily history from SqueezeMetrics (2011–present) |
-
-The practical rule for future private-source additions is:
-
-- chart/search/progressive use case -> build a private series contract first
-  Examples: `Fear & Greed`, `Net Breadth`
-- dashboard-only use case -> keep a private widget payload
+| `GET` | `/terminal/api/spx-gex-history` | SPX GEX daily history from SqueezeMetrics (2011–present) |
 
 ---
 
@@ -278,8 +270,8 @@ Source: `interface/pages/calendar/`
     - earnings and macro events are still fetched through TerraFin's local
       provider paths
     - private calendar events use the same fallback chain as the dashboard
-- As with the dashboard, a warmed private-source cache is not a substitute
-  public data source.
+- Do not serve cached private calendar data on a public deployment as if it
+  came from a public source.
 
 ### API endpoints
 
@@ -319,9 +311,9 @@ positioning.
 
 The Market Insights page includes an SPX GEX accordion panel.
 
-- GEX data is fetched eagerly at page mount (not on accordion open) via
-  `GET /terminal/api/gex/spx`, so the panel renders immediately when the user expands it.
-- Historical data comes from `GET /terminal/api/gex/spx/history`.
+- The snapshot comes from `GET /stock/api/gex?ticker=SPX`, the same route as
+  the stock page's GEX panel.
+- Daily history comes from `GET /terminal/api/spx-gex-history`.
 - The snapshot card hides while loading or when CBOE data is unavailable
   (`available: false`).
 
@@ -358,15 +350,13 @@ To add a new cancellable background job type, follow the same pattern:
 - clear all on new submission if mutual exclusion is desired
 - or key per-domain for independent queues
 
-Market Insights now uses the shared TerraFin chart routes directly:
+Market Insights uses the shared TerraFin chart routes directly:
 
 - `POST /chart/api/chart-series/progressive/set` for initial seed
-- `POST /chart/api/chart-series/add` for warm add
-- `POST /chart/api/chart-series/remove` for warm remove
+- `POST /chart/api/chart-series/add` to add a series to a chart that is already loaded
+- `POST /chart/api/chart-series/remove` to remove one
 
-`macro-info` is the page-specific helper for the focused header block. The
-chart session itself is no longer managed through separate `macro-focus`
-routes.
+`macro-info` is the page-specific helper for the focused header block.
 
 ---
 
@@ -405,8 +395,7 @@ The page itself uses the shared TerraFin chart session and progressive
 
 ### Page layout (`/stock/{ticker}`)
 
-The stock-detail page is a vertical stack of sections. Row 2 (Earnings + FCF
-history) is height-capped on desktop so the page stays scannable. Longer
+The stock-detail page is a vertical stack of sections. Longer
 content scrolls inside the cards rather than expanding them.
 
 | Row | Left card | Right card |
@@ -437,12 +426,10 @@ The forward-DCF input card hosts:
   Beta (with a `Compute Beta` button that runs `beta_5y_monthly`), Equity
   Risk Premium %.
 - **Explain inputs** toggle (top-right of the card header).
-    - OFF by default: hides every "i" icon for clean entry by power users.
+    - OFF by default: hides every "i" icon.
     - ON reveals all input hints.
     - State is persisted in `localStorage` (`terrafin.dcf.explainInputs`)
       via the `useExplainInputs` hook.
-    - Implemented through an `InfoHintVisibilityContext` provider. The
-      `InfoHint` component reads the context and returns `null` when hidden.
 - **Projected FCF / Share chart**: appears at the bottom after running DCF.
     - Bars for ≤15-year horizons.
     - Line + shaded band (bear/bull envelope, base line) for longer horizons.
@@ -473,7 +460,7 @@ Other behaviour:
 
 The `/stock/{ticker}` page includes a **SEC Filings** card for every US-listed
 issuer. The card is hidden automatically for tickers without an SEC CIK (e.g.
-KOSPI / TSE / HKEX issuers) so non-US pages stay uncluttered.
+KOSPI / TSE / HKEX issuers).
 
 For supported tickers the card surfaces:
 
@@ -486,13 +473,11 @@ For supported tickers the card surfaces:
       and Items (Item 1, Item 2 MD&A, …) as nested inner collapsibles;
     - a compact custom markdown renderer that handles our `parse_sec_filing`
       output (`##`/`###` headings, paragraphs, GFM pipe tables, blockquote
-      fallbacks, inline-image placeholders) without pulling in a general
-      markdown dep;
+      fallbacks, inline-image placeholders);
     - a "View source on EDGAR" pill in the reader header.
 
 The parsed markdown is cached for 30 days via the shared `sec_filings`
-CacheManager namespace (see [caching.md](../reference/caching.md)), so reopening a filing
-is free across sessions. See [data-layer.md](../reference/data-layer.md) for the
+CacheManager namespace (see [caching.md](../reference/caching.md)). See [data-layer.md](../reference/data-layer.md) for the
 underlying `parse_sec_filing` / `build_toc` / `fetch_and_parse_filing` helpers.
 
 For 8-K (and 8-K/A) filings, the route returns the parsed cover doc plus any
@@ -506,16 +491,17 @@ entries.
 
 - When the user opens a filing, the panel publishes the currently-focused
   section to the agent side-panel via `publishAgentViewContext`.
-- The `selection` carries `ticker`, `form`, `accession`, `primaryDocument`,
-  `sectionSlug`, `sectionTitle`, a bounded `sectionExcerpt` (≤ 4 KB), and
-  EDGAR URLs.
+    - The `selection` carries `ticker`, `form`, `accession`, `primaryDocument`,
+      `sectionSlug`, `sectionTitle`, a bounded `sectionExcerpt` (≤ 4 KB), and
+      EDGAR URLs.
 - The hosted agent's `current_view_context` tool reads this payload.
 - When the excerpt is not enough, the agent can call `sec_filings`,
   `sec_filing_document`, or `sec_filing_section` to fetch the full body.
-    - Example: "summarize their business" on a 10-Q will trigger a
-      cross-filing pivot to the most recent 10-K's Item 1. Business.
-- See the `sec_filings` row in the common-tasks table at
-  [agent/usage.md](../skills/usage.md#common-tasks).
+    - Example: asked to "summarize their business" while a 10-Q is open,
+      the agent is told to read Item 1. Business from the latest 10-K
+      instead, because a 10-Q has no such section.
+    - See the `sec_filings` row in the common-tasks table at
+      [agent/usage.md](../skills/usage.md#common-tasks).
 
 For the view-context pipeline (how `publishAgentViewContext` reaches the
 agent, session/context identity, and how `current_view_context()` reads
@@ -528,16 +514,16 @@ and [agent/hosted-runtime.md](../harness/hosted-runtime.md).
 
 Source: `interface/pages/watchlist/`
 
-The watchlist page is a dedicated personal-management surface. It reuses the
+The watchlist page reuses the
 dashboard watchlist API family rather than exposing a separate `/watchlist/api`
 namespace.
 
 - The per-item bell (🔔) toggles the reserved `monitor` tag.
-- The tag selects which watchlist tickers the **realtime intraday monitor**
-  subscribes to, and nothing else.
-- EOD signal alerts (daily/weekly/monthly, sent by the DataFactory EOD scan)
-  cover the full watchlist regardless of the bell.
-- To stop EOD alerts for a name, remove it from the watchlist.
+    - The tag selects which watchlist tickers the **realtime intraday monitor**
+      subscribes to, and nothing else.
+- EOD signal alerts (daily/weekly/monthly, sent by an end-of-day scan on a
+  private data server) cover the full watchlist regardless of the bell.
+    - To stop EOD alerts for a name, remove it from the watchlist.
 
 ### Page routes
 
@@ -546,8 +532,6 @@ namespace.
 | `GET` | `/watchlist` and `/watchlist/` | Personal watchlist page |
 
 ### API endpoints
-
-The watchlist page uses the `/terminal/api/watchlist` API family.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -567,8 +551,8 @@ The watchlist page uses the `/terminal/api/watchlist` API family.
 
 - The watchlist frontend uses `@dnd-kit/core` for touch- and pointer-compatible drag reorder.
 - Groups and ticker rows are independently sortable.
-- Order is persisted optimistically: the client applies the new order immediately via `itemOrderOverride` state, then POSTs to the backend.
-- On error the override is cleared and the server order is restored.
+- Order is persisted optimistically: the client applies the new order immediately via `itemOrderOverride` state, then sends it to the backend with a `PUT`.
+    - On error the override is cleared and the server order is restored.
 
 ---
 
@@ -630,8 +614,9 @@ LPPL route note:
 
 - `/agent/api/lppl` uses TerraFin's calibrated default LPPL scan from the
   shared analytics helper.
-- The full article-style 750→50 ladder is kept as a notebook / research option
-  via `lppl(..., n_windows=None)` and is not exposed over HTTP.
+- The full window ladder from the LPPL source article (750 down to 50
+  trading days in 5-day steps) runs only in notebooks and research code, via
+  `lppl(..., n_windows=None)`. It is not exposed over HTTP.
 
 Runtime route note:
 
@@ -640,9 +625,8 @@ Runtime route note:
   stateless `/agent/api/*` routes.
 - It persists conversation history through append-only local transcripts plus
   a transcript-derived session index.
-- Tasks, approvals, audit, and published view context remain in the hosted
-  runtime store.
-- Hosted model execution is provider-driven rather than OpenAI-only.
+    - Tasks, approvals, audit, and published view context remain in the hosted
+      runtime store.
 
 Supported `view` values:
 
@@ -711,7 +695,7 @@ run in environments without a frontend toolchain.
 
 Source: `interface/infra/monitor/` (inbound webhook), `signals/alerting/cli.py` (scanner CLI), `analytics/reports/` (weekly reports), `interface/infra/channels/` (Telegram sink).
 
-TerraFin has two related output paths:
+TerraFin has three related output paths:
 
 - **Alerting** (`interface/infra/monitor/`): real-time threshold alerts (RSI, breakout, etc.) pushed when an external monitoring service POSTs to TerraFin.
     - The `terrafin-signals` scanner CLI (`signals/alerting/cli.py`) scans the watchlist with `analytics/reports/scanner.py`.
@@ -755,14 +739,14 @@ Request body (`InboundSignal`):
 - `fired_at`: optional ISO 8601 datetime string.
     - Naive datetimes (no timezone offset) are accepted and stored as-is. TerraFin does not normalize to UTC.
     - Omit or pass `null` if unknown.
-- `signal_id` is optional but required for deduplication (sender-provided UUID, not TerraFin-generated)
+- `signal_id`: optional UUID that the sender generates. Without it, TerraFin cannot drop duplicate signals.
 - `name`: optional company/indicator display name. If blank, TerraFin enriches it from the watchlist cache before forwarding
 - `snapshot`: optional open key/value map of detector context at fire time (e.g. OHLCV fields, indicator values).
     - The Telegram formatter reads `close` to derive price direction (▲ if `close` > previous close, ▼ if lower, — if absent or equal).
     - All other keys are informational and forwarded as-is.
     - `snapshot: null` or omitting the field produces — for direction.
 - `X-Signature` header: HMAC-SHA256 of request body, keyed with `TERRAFIN_SIGNALS_WEBHOOK_SECRET`
-- **If `TERRAFIN_SIGNALS_WEBHOOK_SECRET` is unset, the endpoint returns `503` and refuses all signals.** The secret is required, not optional
+    - **If `TERRAFIN_SIGNALS_WEBHOOK_SECRET` is unset, the endpoint returns `503` and refuses all signals.**
 - Per-IP rate limit: 60 requests / 60 seconds, and excess returns `429`
 
 ### Env vars
@@ -806,14 +790,17 @@ TERRAFIN_SIGNALS_WEBHOOK_SECRET=your-hmac-secret
 Source: `analytics/reports/`, scheduled by `interface/infra/jobs/weekly_report.py`
 
 - The dashboard auto-generates a weekly markdown report every Friday at 16:30 ET (`TERRAFIN_CACHE_TIMEZONE`).
-- Reports persist under `~/.terrafin/reports/weekly/<as_of>.{md,json}` indefinitely. Disk cost is negligible and trend stacking is the value.
+- Reports persist under `~/.terrafin/reports/weekly/<as_of>.{md,json}` indefinitely.
 
 #### Pipeline
 
 1. Universe: `watchlist_service.get_watchlist_snapshot()`. Falls back to Magnificent 7 (AAPL/MSFT/NVDA/GOOGL/AMZN/META/TSLA) when the watchlist is empty / MongoDB unavailable. M7 reports are explicitly labeled "Sample" in the title and footer CTA.
 2. Per-ticker: yfinance close + volume → 5-trading-day WoW; intra-week ≥4% moves; volume ratio vs 20-day avg; ticker-relevant Google News headlines (date-ranged via `after:`/`before:`); upcoming earnings (yfinance).
-3. Action wording driven by `(anomaly_flag, has_headline, vol_ratio)` decision tree.
-4. Optional **agent enrichment** (when TerraFin agent runtime is configured): index context paragraph (vs ^GSPC/^SOX/^RUT), SEC 8-K drill on unattributed events, macro calendar context. Each section is independently optional, and failures don't block the deterministic core.
+3. A ticker whose weekly move is 15% or more gets a ⚠ flag. The report adds no suggested action.
+4. Optional **agent enrichment**, when the TerraFin agent runtime is configured. Each section is optional, and a failure in one never blocks the rest of the report.
+    - a paragraph comparing the watchlist with ^GSPC, ^SOX and ^RUT
+    - for each intra-week move with no matching headline, any 8-K filed within 2 days of it
+    - FOMC, CPI and payrolls events inside the report window
 
 #### Terminal surface
 

@@ -18,8 +18,6 @@ registry (`agent/runtime/capability.py`):
   owns the conversation loop, the tools, and the chat panel on every page. See
   [The Agent Loop](../harness/loop.md) for one turn step by step.
 
-This page keeps the start-here map and the terms both share.
-
 !!! note "Attribution"
     The model-management layer borrows UX and naming ideas from OpenClaw,
     such as `provider/model` refs and the `models ...` command family. The

@@ -46,6 +46,7 @@ All paths are under `src/TerraFin/`.
    v
  Turn loop                                     agent/runtime/loop.py
    |-- turn hooks, pinned context              agent/runtime/hooks.py
+   |     `-- memory hook                       agent/memory/hook.py
    |-- prompt shaping                          agent/runtime/context_budget.py
    |                                           agent/runtime/transcript_normalizer.py
    |-- model providers                         agent/models/
@@ -59,10 +60,12 @@ All paths are under `src/TerraFin/`.
    |                                           agent/deepresearch/
    |-- recovery                                agent/runtime/recovery.py
    `-- storage: transcript and session record  agent/storage/
+
+ Memory store and service                      agent/memory/
 ```
 
 Deep research is on by default: `TERRAFIN_AGENT_DEEPRESEARCH_ENABLED=0` turns it
-off.
+off. Memory has its own flag: [Memory](memory.md#configuration).
 
 The loop is wired once per process in `agent/service/hosted.py`. The
 step-by-step turn is on [The agent loop](loop.md).
@@ -92,6 +95,8 @@ Exceptions:
 
 - A capability that runs only in the background, such as `deep_research`,
   gets only its `start_` tool.
+- Memory tools are left out while memory is off ([Memory](memory.md#surfaces)).
+- `put_market_state` is always left out.
 - `deep_research` is left out while
   `TERRAFIN_AGENT_DEEPRESEARCH_ENABLED` is `0`.
 
@@ -110,11 +115,13 @@ turn. It also holds the default system prompt.
 **Connects to.** Everything else on this page. Full walk-through:
 [The agent loop](loop.md).
 
-These replies carry `turnEnding`, whose value is `step_limit`, `length` or
-`interrupted`:
+When a text reply is cut at the output limit, the loop asks the model to
+continue it, up to 2 times. These replies carry `turnEnding`, whose value is
+`step_limit`, `length` or `interrupted`:
 
-- a reply on the last step, unless it only finishes a continued reply
-- a reply still cut at the output limit after the loop stops continuing it
+- a reply on the last step, unless that step only finished a cut reply
+- a reply cut at the output limit that the loop does not continue: one still
+  cut after 2 continuations, or one cut on the last step
 - the reply of a stopped turn
 - a fallback message, only when the turn was stopped
 
@@ -128,7 +135,8 @@ observe it. A hook never gates a turn. A hook that raises is logged and
 skipped.
 
 **Where it lives.** `agent/runtime/hooks.py` (`TerraFinTurnHook`,
-`default_turn_hooks`).
+`default_turn_hooks`). The default list holds one hook, the
+[memory](memory.md) hook.
 
 A hook can implement any of these:
 
@@ -136,17 +144,20 @@ A hook can implement any of these:
   is the hook's state for the turn.
 - `pinned_context` returns text for one model request. It runs before every
   model call of the turn.
+- `user_message_metadata` and `reply_metadata` add metadata to the user's
+  message and to each reply.
 - `after_tool` runs after each tool result is appended.
-- `after_completion` runs once per delivered background task.
-- `owned_metadata_tags` names the messages the hook re-adds each turn. The
-  loop drops them before `before_turn`, and they do not count toward the
-  session's message cap.
+- `after_completion` runs once per background task, when it finishes.
+- `owned_metadata_tags` lists the metadata tags that mark the messages the
+  hook writes again every turn. The loop deletes last turn's copies before
+  `before_turn`, and they do not count toward the session's message cap.
 
 **Pinned context** is sent with the system text of that one request
 (`TerraFinTurnOptions.pinned_context`).
 
 - Pinned context is never written to the transcript, so the context budget
   can never cut it.
+- The reply records a short hash of the hooks' pinned text as `pinnedContextHash`.
 
 **Connects to.** The loop calls the hooks. Each provider adds the pinned text
 to its system instructions.
@@ -159,8 +170,11 @@ order the model gave them.
 **Where it lives.** `agent/runtime/tool_batch.py` (`run_tool_batch`). The main
 loop and the persona worker both use it.
 
-- It enforces the tool-call cap and the loop guard, and answers calls from a
-  cut-off reply without running them.
+- It fails the turn past the tool-call cap.
+- It does not run a third identical call (same tool, same arguments) in one
+  turn. The model gets a note to change course instead.
+- When the reply was cut at the output limit, it answers that reply's calls
+  with an error instead of running them.
 - It checks the stop flag before each call.
 - Any early exit gives every unanswered call a `tool_call_unresolved` result.
 - Parallel runs are off by default. `max_parallel_tool_calls` on the loop is 1.
@@ -237,12 +251,12 @@ whose worker is lost is claimed again, up to 3 attempts.
 - The loop appends every message to the transcript and writes conversation
   metadata to the session record.
 - The dispatcher claims pending tasks and runs them.
-- The widget reads their status from the session's tasks route and cancels one
-  with `POST /agent/api/runtime/tasks/{id}/cancel`.
-- A completed task is delivered to the next turn as a note that gives a
-  `read_tool_result(task_id=...)` pointer before its summary.
-- A task that fails after losing its worker 3 times (`restart_limit`) gets a
-  note that says it failed.
+    - The widget reads their status from the session's tasks route and
+      cancels one with `POST /agent/api/runtime/tasks/{id}/cancel`.
+    - A completed task is delivered to the next turn as a note that gives a
+      `read_tool_result(task_id=...)` pointer before its summary.
+    - A task that fails after losing its worker 3 times (`restart_limit`) gets
+      a note that says it failed.
 
 Details: [Background tasks](loop.md#background-tasks).
 
@@ -254,19 +268,26 @@ Details: [Background tasks](loop.md#background-tasks).
 `interface/agent/data_routes.py` records a stop request in the session store.
 
 - The loop reads it before each step and before each tool call.
-- Calls not yet started get a "not run" result.
-- A model call already running is not aborted.
+    - Calls not yet started get a "not run" result.
+    - A model call already running is not aborted.
 - The next step is the last. It answers with tools off, and the reply carries
   `turnEnding: "interrupted"`.
-- Recovery is still judged on the calls that ran. If it says stop, the turn
-  ends with the fallback message, marked `interrupted`, and no last step runs.
+    - The recovery check still counts errors from the calls that did run. If
+      it says stop, the turn ends with the fallback message, marked
+      `interrupted`, and no last step runs.
 
 **Connects to.** The widget's Stop button. Details: [Stop](loop.md#stop).
 
 ## Deep research on the harness
 
-A background task in which a research agent searches, reads, computes and writes a cited report, on by default
-(`TERRAFIN_AGENT_DEEPRESEARCH_ENABLED=0` turns it off). Full description: [Deep research](deep-research.md).
+A background task in which a research agent searches, reads, computes and writes a cited report.
+Full description: [Deep research](deep-research.md).
+
+## Memory on the harness
+
+A SQLite store (`agent/memory/`) keeps holdings, interests, market state and
+research pointers across chats. While memory is on, its turn hook pins a short
+note to every hosted-loop model request. Full description: [Memory](memory.md).
 
 ## Model providers and model management
 
@@ -277,10 +298,10 @@ returns the assistant text and tool calls.
 
 - The model client routes each session to its pinned model's provider.
 - Providers live in `agent/models/providers/`.
-- OpenAI, Google and Anthropic are registered (`agent/service/hosted.py`).
-- Each provider reports a reply cut at the output limit as stop reason
-  `length`.
-- Each provider passes on the token usage it reports for a reply.
+    - OpenAI, Google and Anthropic are registered (`agent/service/hosted.py`).
+    - Each provider reports a reply cut at the output limit as stop reason
+      `length`.
+    - Each provider passes on the token usage it reports for a reply.
 
 **Connects to.** The loop calls the model client once per step. Choosing a
 provider and model: [Model management](../getting-started/models.md).
@@ -338,7 +359,7 @@ answer from the memos.
 - **Persona sessions get no `consult_*` tools, so they cannot recurse.**
 - Deleting the parent session deletes its hidden children.
 
-Diagrams of both loops: [Agent architecture](architecture.md).
+Diagrams of the main agent's loop and the persona loop: [Agent architecture](architecture.md).
 
 ## View context
 
@@ -372,7 +393,7 @@ context.
   `hosted_agent_turn_in_flight`.
 - `interface/frontend/src/agent/`: the chat panel. It manages sessions, sends
   and stops messages, polls and cancels tasks, lets the user approve or deny,
-  and shows each turn's tool calls and research reports.
+  and shows each turn's tool calls, research reports and memory.
 - `agent/service/client.py`: `TerraFinAgentClient` calls the same routes, or
   the loop in-process.
 

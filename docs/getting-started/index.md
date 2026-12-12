@@ -5,8 +5,6 @@ summary: Install TerraFin, configure the runtime, and run the first Python, CLI,
 
 # Getting Started
 
-This page is the shortest path from clone to a working TerraFin.
-
 ## Prerequisites
 
 - Python 3.11+
@@ -28,7 +26,7 @@ Skip `./setup` if you will not use TerraFin from another agent. Extras:
 | You want | Server | Keys |
 |----------|--------|------|
 | Your agent calls TerraFin through the Python client or the CLI | No | None |
-| Your agent calls the HTTP routes `/agent/api/*`, which cover more, valuation included | Yes | None |
+| Your agent calls the HTTP routes `/agent/api/*`, which include capabilities the client and CLI lack, such as valuation | Yes | None |
 | TerraFin Terminal, the web dashboard | Yes | None |
 | TerraFin's own agent | Yes for the chat panel, no for the CLI | A model key |
 

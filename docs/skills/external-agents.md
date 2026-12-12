@@ -4,14 +4,11 @@ This page is for agents that run their own model loop and want TerraFin as a
 data and analysis backend:
 
 - Such agents include Claude Code, Codex, opencode, or anything that speaks HTTP.
-- Your agent keeps its model.
-- TerraFin answers its calls.
 - Nothing here needs a model provider, an API key, or a chat session.
 
 If you want TerraFin to run the conversation itself, with its own model and
 chat panel, read [Hosted Runtime](../harness/hosted-runtime.md) and
-[Model Management](../getting-started/models.md) instead. The two share the capability
-registry and nothing else.
+[Model Management](../getting-started/models.md) instead.
 
 ## Install the skill
 
@@ -26,7 +23,7 @@ pip install -e .   # the Python client, the CLI and the server
 - The install is a symlink, so `git pull` upgrades every host at once.
 - [`skills/terrafin/SKILL.md`](https://github.com/KiUngSong/TerraFin/blob/main/skills/terrafin/SKILL.md)
   is the entry point.
-- Task recipes live beside it under `references/`.
+    - Task recipes live beside it under `references/`.
 
 ## Resolve the base URL
 
@@ -43,7 +40,7 @@ TF="http://${TERRAFIN_HOST:-127.0.0.1}:${TERRAFIN_PORT:-8001}${TERRAFIN_BASE_PAT
 - **The Python client and CLI expose a smaller subset**, so do not assume a
   method exists because a route does.
 - A few capabilities have no route because they need a live session.
-- SKILL.md lists the capabilities with no route.
+    - SKILL.md lists the capabilities with no route.
 
 ```bash
 curl -s $TF/openapi.json \
@@ -80,8 +77,9 @@ chunk = df.get_recent_history("Treasury-30Y", period="30y")
 chunk.frame[["time", "close"]]
 ```
 
-`get_indicator_snapshot` is not a general scalar reader. It serves private
-series only and raises on a market or economic name.
+`get_indicator_snapshot` returns the current value only for the private
+series: `cape`, `fear_greed`, `net_breadth`, `trailing_forward_pe` and `dspx`.
+Any other name, such as a market or economic indicator, raises `ValueError`.
 
 ## Read the processing metadata
 

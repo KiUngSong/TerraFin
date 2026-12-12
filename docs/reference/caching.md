@@ -47,7 +47,8 @@ The manager persists scheduling state in:
 ~/.terrafin/cache/.cache_manager_state.json
 ```
 
-That persisted state keeps `clear_only` schedules stable across restarts.
+Because of that file, a restart does not reset a `clear_only` source's interval
+timer.
 
 ## What the manager controls
 
@@ -60,11 +61,14 @@ The background manager only controls registered sources. Today that means:
 | `private.cape` | `refresh` | 1 d | Boundary schedule, runs after local day change |
 | `private.calendar` | `refresh` | 1 d | Boundary schedule, runs after local day change |
 | `private.macro` | `refresh` | 1 d | Boundary schedule, runs after local day change |
-| `private.fear_greed` | `refresh` | 12 h | Boundary schedule, runs at local midnight/noon |
+| `private.fear_greed` | `refresh` | 5 min | Interval schedule, keeps the gauge live |
 | `private.top_companies` | `refresh` | 1 d | Boundary schedule, runs after local day change |
 | `fred.cache` | `clear_only` | 3 d | Invalidate FRED cache and refetch lazily |
-| `yfinance.cache` | `clear_only` | 12 h | Invalidate yfinance cache and refetch lazily |
 | `portfolio.cache` | `clear_only` | 3 d | Invalidate guru portfolio file cache and refetch lazily |
+| `ticker_info.cache` | `clear_only` | 12 h | Invalidate ticker info and earnings payloads and refetch lazily |
+| `sec_filings.cache` | `clear_only` | 30 d | Invalidate the SEC CIK map, submissions, accession indexes, 8-K exhibits and parsed filings |
+| `estimates.cache` | `clear_only` | 3 d | Drop cached estimates |
+| `news.cache` | `clear_only` | 1 d | Drop cached headline feeds |
 
 ## Cache modes
 
@@ -78,7 +82,8 @@ Refresh sources can run in two scheduling styles:
 - `interval`: due after `interval_seconds` have elapsed
 - `boundary`: due once per local schedule slot in `TERRAFIN_CACHE_TIMEZONE`
 
-TerraFin uses boundary scheduling for private dashboard payloads:
+TerraFin uses boundary scheduling for every private dashboard payload except
+`private.fear_greed`:
 
 - daily sources refresh once after the local day changes
 - 12-hour sources refresh at the local midnight/noon boundaries
@@ -90,9 +95,11 @@ Use this for public providers where background fetching is unnecessary.
 
 At startup, TerraFin only runs sources that are already due. As a result:
 
-- `clear_only` sources keep their persisted anchors
-- boundary-scheduled refresh sources only catch up if the configured local slot
-  changed while the server was down
+- a `clear_only` source's interval still counts from its last run before the
+  restart
+- a boundary-scheduled source refreshes at startup only if a new local day, or
+  for 12-hour sources a local midnight or noon, passed while the server was
+  down
 
 ## File cache
 
@@ -128,14 +135,6 @@ yfinance-backed market history uses its own typed artifact layout:
 
 ```text
 ~/.terrafin/cache/yfinance_v2/<safe_key>/
-  seed_3y/
-    meta.json
-    time_i64.npy
-    close_f64.npy
-    open_f64.npy
-    high_f64.npy
-    low_f64.npy
-    volume_f64.npy
   full/
     meta.json
     time_i64.npy
@@ -148,30 +147,31 @@ yfinance-backed market history uses its own typed artifact layout:
 
 Important details:
 
-- `seed_3y` stores the recent bootstrap window used by progressive chart loads
 - `full` stores the complete history artifact
+- progressive chart loads slice their recent window from `full`. No separate recent artifact exists.
 - `meta.json` carries `cached_at`, bounds, schema, and completeness flags
-- NumPy arrays let TerraFin slice from the tail of a full artifact without
-  rebuilding the whole dataset eagerly
-- full-history tail reads use memory-mapped NumPy loads when possible
 
 ### yfinance read order
 
 For recent-history chart seeds, TerraFin checks:
 
 ```text
-recent memory cache
+tail slice from yfinance_v2/full
   -> full memory cache
-  -> tail slice from yfinance_v2/full
-  -> yfinance_v2/seed_3y
-  -> upstream 3Y download
+  -> yfinance_v2/full
+  -> upstream full-history download
 ```
+
+TerraFin slices the recent window from whichever step answers.
+
+- A session-stale tail or `force_refresh` skips straight to the upstream download.
+    - If that download raises an error after a session-stale tail, TerraFin serves the stale tail.
 
 For older-history backfill, TerraFin checks:
 
 ```text
-full memory cache
-  -> yfinance_v2/full
+yfinance_v2/full
+  -> full memory cache
   -> upstream full-history download
 ```
 
@@ -183,8 +183,7 @@ When TerraFin tries to satisfy a request, the recovery order is:
 in-memory  ->  on-disk cache  ->  upstream fetch  ->  fallback fixture
 ```
 
-Not every source has a fixture fallback, but the on-disk cache acts as the
-bridge between process restarts and fresh upstream data.
+Not every source has a fixture fallback.
 
 ### Generic JSON namespaces
 
@@ -197,24 +196,25 @@ bridge between process restarts and fresh upstream data.
 | Calendar | `private_calendar` | `events` | 7 d |
 | Macro events | `private_macro` | `events` | 7 d |
 | FRED | `fred` | `{series_name}` | 7 d |
+| FRED macro release values | `fred` | `observations.{series_id}` | 24 h |
 | Guru holdings | `guru_holdings` | `{guru_name}` | 7 d |
 
 ### Specialized namespaces
 
 | Source | Namespace | Layout |
 |--------|-----------|--------|
-| yfinance | `yfinance_v2` | `<safe_key>/seed_3y/` and `<safe_key>/full/` typed artifacts |
+| yfinance | `yfinance_v2` | `<safe_key>/full/` typed artifact |
 
 ### Session-aware staleness for `yfinance.full`
 
 - `yfinance.full` carries a 24 h wall-clock TTL like any other source.
-- The TTL alone leaves a gap: an artifact written at 18:00 UTC stays "fresh"
-  until 18:00 UTC the next day, even though the US session has closed at
-  21:00 UTC and a newer daily bar exists upstream.
+    - The TTL alone leaves a gap: an artifact written at 18:00 UTC stays "fresh"
+      until 18:00 UTC the next day, even though the US session has closed at
+      21:00 UTC and a newer daily bar exists upstream.
 - To close the gap, `get_yf_recent_history` does a second freshness check on read.
-- **If the cached artifact's last bar predates the most-recent expected session
-  close for the ticker's exchange, the artifact is treated as stale and
-  re-fetched automatically.**
+    - **If the cached artifact's last bar predates the most-recent expected session
+      close for the ticker's exchange, the artifact is treated as stale and
+      re-fetched automatically.**
 
 Exchange resolution is heuristic and holiday-naive (see
 `data/providers/market/session_calendar.py`):
@@ -229,23 +229,20 @@ Exchange resolution is heuristic and holiday-naive (see
 - The worst case of holiday-naivete is a single redundant re-fetch on
   exchange holidays that returns the same data.
 - The session check never under-refreshes.
-- A real exchange calendar (`pandas_market_calendars` or similar) can be
-  added later if that over-refresh becomes painful.
 
 If the session-stale auto-refresh itself fails upstream:
 
-- the cached chunk is returned anyway: stale-but-readable beats no answer
+- the cached chunk is returned anyway
 - **callers that need a hard freshness guarantee should use
   `market_snapshot(force_refresh=True)`**, which propagates upstream
   failures end-to-end
-- the data factory no longer swallows upstream failures when `force_refresh=True`
 
 ## Configuration precedence
 
 Cache intervals resolve in this order:
 
 1. matching environment variable
-2. hardcoded default in `get_default_cache_policies()`
+2. hardcoded default in `DEFAULT_CACHE_INTERVALS` (`configuration.py`)
 
 Supported configuration keys:
 
@@ -259,8 +256,11 @@ Supported configuration keys:
 | `private.fear_greed` | `fear_greed` | `TERRAFIN_CACHE_FEAR_GREED` |
 | `private.top_companies` | `top_companies` | `TERRAFIN_CACHE_TOP_COMPANIES` |
 | `fred.cache` | `fred` | `TERRAFIN_CACHE_FRED` |
-| `yfinance.cache` | `yfinance` | `TERRAFIN_CACHE_YFINANCE` |
 | `portfolio.cache` | `portfolio` | `TERRAFIN_CACHE_PORTFOLIO` |
+| `ticker_info.cache` | `ticker_info` | `TERRAFIN_CACHE_TICKER_INFO` |
+| `sec_filings.cache` | `sec_filings` | `TERRAFIN_CACHE_SEC_FILINGS` |
+| `estimates.cache` | `estimates` | `TERRAFIN_CACHE_ESTIMATES` |
+| `news.cache` | `news` | `TERRAFIN_CACHE_NEWS` |
 
 For new private refresh sources, the default convention is daily refresh unless
 there is a specific reason to keep the payload warmer.
@@ -329,9 +329,10 @@ API. Do not call them directly.
 
 - The registry module provides the singleton `CacheManager` and registers the
   default scheduled sources.
-- Payload-backed private data is not refreshed through service callbacks anymore.
-- Payload-backed sources self-register as `CachePayloadSpec` entries.
-- The manager owns their refresh, stale fallback, and file-cache lifecycles directly.
+- Sources that serve a payload register themselves as `CachePayloadSpec`
+  entries.
+- The manager refreshes them, falls back to stale data, and reads and writes
+  their file cache.
 
 ```python
 from TerraFin.data.cache.registry import (
@@ -351,13 +352,13 @@ from TerraFin.data.cache.registry import (
 | `clear_all_cache()` | Clear all registered cache sources |
 | `refresh_all_due(force: bool = False)` | Refresh due sources (or all when `force=True`) |
 
-The internal `_register_default_sources(manager)` now does two things:
+The internal `_register_default_sources(manager)` does two things:
 
 - register scheduled policy entries such as `private.market_breadth`,
   `private.top_companies`, `private.fear_greed`, and the other `private.*`
   payload sources
 - attach clear functions only for the `clear_only` provider caches such as
-  `yfinance.cache`, `fred.cache`, `portfolio.cache`, and `ticker_info.cache`
+  `fred.cache`, `portfolio.cache`, `ticker_info.cache`, and `sec_filings.cache`
 
 ## API endpoints
 
@@ -367,11 +368,11 @@ The internal `_register_default_sources(manager)` now does two things:
 | `POST` | `/terminal/api/cache-refresh?force=true` | Trigger refresh of due sources (or all if `force=true`) |
 
 - **Use the endpoint, not `file_cache_clear`, to invalidate a running server.**
-- The serving process holds its own in-memory source state, so clearing the file
-  from another process leaves it serving the stale payload.
-- This is the usual reason an upstream data fix "does nothing". For example,
-  `private.calendar` holds for 7 days, so a DataFactory re-scrape stays invisible
-  until a forced refresh inside the server.
+    - The serving process holds its own in-memory source state, so clearing the file
+      from another process leaves it serving the stale payload.
+    - This is the usual reason an upstream data fix "does nothing". For example,
+      `private.calendar` holds for 7 days. A re-scrape by the private data server
+      stays invisible until a forced refresh inside the TerraFin server.
 
 ## Extending the cache system
 

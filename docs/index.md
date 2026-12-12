@@ -23,7 +23,8 @@ It has four parts:
 
 ## Architecture
 
-The skills and the harness read one capability registry, which runs on the data pipeline:
+The skills and TerraFin's own agent call the same list of capabilities, defined in
+`src/TerraFin/agent/runtime/capability.py`. Every capability gets its data through the data pipeline:
 
 ```
                     capability registry
@@ -62,16 +63,17 @@ symlink-based, so `git pull` upgrades every host at once.
 
     - [Skills](skills/index.md): what the skill layer is, install, the
       surfaces, discovery.
-    - [Route summary](skills/usage.md#route-summary): every capability with a route, grouped by kind.
     - [For External Agents](skills/external-agents.md): base URL, discovery,
       finding a series by name.
     - [Usage](skills/usage.md): request policy, route summary, the
       view-context read-only contract.
+        - [Route summary](skills/usage.md#route-summary): every capability with a route, grouped by kind.
 
 === "Run TerraFin's own agent"
 
-    TerraFin's harness owns the loop: sessions, model providers, the tool
-    loop, and view context, behind a chat panel on every page. Guru personas
+    TerraFin's own agent runs the conversation behind a chat panel on every
+    page. It keeps sessions, calls the model, runs tools, and reads what the
+    user has open. Guru personas
     (Buffett, Marks, Druckenmiller) run as hidden subagents. Run it locally
     or as a public deployment.
 
