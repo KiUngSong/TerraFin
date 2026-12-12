@@ -17,6 +17,8 @@ CACHE_TTL_REGISTRY: dict[str, int] = {
     "news.google": 1_800,
     # Economic — FRED
     "fred": 7 * 86_400,
+    # Release-day values: the macro calendar refreshes daily.
+    "fred.observations": 86_400,
     # Corporate fundamentals
     "fundamentals.yfinance": 86_400,
     # SEC EDGAR

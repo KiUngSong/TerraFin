@@ -69,6 +69,7 @@ The background manager only controls registered sources. Today that means:
 | `sec_filings.cache` | `clear_only` | 30 d | Invalidate the SEC CIK map, submissions, accession indexes, 8-K exhibits and parsed filings |
 | `estimates.cache` | `clear_only` | 3 d | Drop cached estimates |
 | `news.cache` | `clear_only` | 1 d | Drop cached headline feeds |
+| `fred.observations.<SERIES>` | `refresh` | 1 d | One per FRED series the macro calendar reads, registered on first read |
 
 ## Cache modes
 

@@ -11,12 +11,14 @@ from dataclasses import replace
 import requests
 
 from TerraFin.configuration import load_terrafin_config
+from TerraFin.data.cache.policy import ttl_for
 from TerraFin.data.contracts import EventList
 
 
 _logger = logging.getLogger(__name__)
 
 _FRED_OBS_URL = "https://api.stlouisfed.org/fred/series/observations"
+_SOURCE_PREFIX = "fred.observations"
 
 # FRED release_id (from macro_calendar.py) → headline series_id + display config
 # The release_id appears in the event id as "macro-{release_id}-..."
@@ -40,9 +42,6 @@ _RELEASE_SERIES: dict[int, dict] = {
     13: {"series_id": "INDPRO", "label": "Industrial Prod Index", "fmt": ".1f"},
 }
 
-# Cache fetched observations within a single enrichment run
-_obs_cache: dict[str, list[dict]] = {}
-
 
 def enrich_macro_events_all(events: EventList) -> EventList:
     """Add Latest/Previous values to all macro events from FRED observations."""
@@ -56,8 +55,7 @@ def enrich_macro_events(events: EventList, year: int, month: int) -> EventList:
 
 def _enrich(events: EventList) -> EventList:
     """Core enrichment logic using FRED series observations."""
-    api_key = load_terrafin_config().fred.api_key or ""
-    if not api_key:
+    if not load_terrafin_config().fred.api_key:
         return events
 
     enriched = []
@@ -79,7 +77,7 @@ def _enrich(events: EventList) -> EventList:
             continue
 
         series_id = series_info["series_id"]
-        obs = _fetch_observations(series_id, api_key)
+        obs = _fetch_observations(series_id)
         if len(obs) < 1:
             enriched.append(event)
             continue
@@ -112,30 +110,46 @@ def _enrich(events: EventList) -> EventList:
     return EventList(events=enriched)
 
 
-def _fetch_observations(series_id: str, api_key: str) -> list[dict]:
-    """Fetch the 2 most recent observations for a FRED series."""
-    if series_id in _obs_cache:
-        return _obs_cache[series_id]
+def _fetch_observations(series_id: str) -> list[dict]:
+    """The 2 most recent observations of a FRED series, newest first, through CacheManager."""
+    from TerraFin.data.cache.manager import CachePayloadSpec
+    from TerraFin.data.cache.registry import get_cache_manager
 
-    try:
-        resp = requests.get(
-            _FRED_OBS_URL,
-            params={
-                "series_id": series_id,
-                "api_key": api_key,
-                "file_type": "json",
-                "sort_order": "desc",
-                "limit": 2,
-            },
-            timeout=10,
+    manager = get_cache_manager()
+    source = f"{_SOURCE_PREFIX}.{series_id}"
+    if source not in manager._payload_specs:
+        manager.register_payload(
+            CachePayloadSpec(
+                source=source,
+                namespace="fred",
+                key=f"observations.{series_id}",
+                ttl_seconds=ttl_for(_SOURCE_PREFIX),
+                fetch_fn=lambda: _request_observations(series_id),
+                expected_type=list,
+            )
         )
-        resp.raise_for_status()
-        obs = resp.json().get("observations", [])
-        # Filter out observations with "." as value (FRED placeholder for missing)
-        obs = [o for o in obs if o.get("value", ".") != "."]
-        _obs_cache[series_id] = obs
-        return obs
+    try:
+        payload = manager.get_payload(source).payload
     except Exception as exc:
         _logger.debug("FRED observations fetch failed for %s: %s", series_id, exc)
-        _obs_cache[series_id] = []
         return []
+    return payload if isinstance(payload, list) else []
+
+
+def _request_observations(series_id: str) -> list[dict]:
+    # Read at fetch time: a key rotated after registration still works.
+    api_key = load_terrafin_config().fred.api_key or ""
+    resp = requests.get(
+        _FRED_OBS_URL,
+        params={
+            "series_id": series_id,
+            "api_key": api_key,
+            "file_type": "json",
+            "sort_order": "desc",
+            "limit": 2,
+        },
+        timeout=10,
+    )
+    resp.raise_for_status()
+    # FRED writes "." for a missing value.
+    return [o for o in resp.json().get("observations", []) if o.get("value", ".") != "."]
