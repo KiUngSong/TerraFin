@@ -5,8 +5,6 @@ and only the response shape, parsing, ticker selection, and cache behavior
 are verified.
 """
 
-import json
-
 import pytest
 import requests
 

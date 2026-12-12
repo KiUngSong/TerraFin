@@ -5,12 +5,7 @@ shares in. The frame it hands back is contiguous to anyone without the exchange
 calendar, so an N-session return taken by position silently spans the gap.
 """
 
-from datetime import date, timedelta
-
-import pandas as pd
-import pytest
-
-from TerraFin.data.providers.market.sessions import missing_sessions, prev_session
+from TerraFin.data.providers.market.sessions import missing_sessions
 
 
 _CLEAN = ["2026-08-25", "2026-08-26", "2026-08-27", "2026-08-28", "2026-08-31"]

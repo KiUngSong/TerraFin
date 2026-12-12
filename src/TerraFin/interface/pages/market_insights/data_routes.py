@@ -13,7 +13,6 @@ from TerraFin.data.providers.corporate.filings.sec_edgar.filing import (
 )
 from TerraFin.data.providers.corporate.investor_positioning import (
     ALL_GURUS,
-    get_guru_filings_index,
     get_guru_holdings_for_date,
     get_investor_positioning_capability,
     get_portfolio_history_data,

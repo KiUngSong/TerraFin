@@ -13,11 +13,11 @@ from .contracts import (
     TOCEntry,
     chart_output,
 )
-from .contracts.indicators import IndicatorCatalogEntry
 from .contracts.dataframes import TimeSeriesDataFrame
-from .periods import period_cutoff
 from .contracts.estimates import ConsensusEstimates
+from .contracts.indicators import IndicatorCatalogEntry
 from .contracts.news import NewsFeed
+from .periods import period_cutoff
 from .providers.corporate.filings.sec_edgar import get_sec_data, get_sec_toc
 from .providers.corporate.fundamentals import get_corporate_data
 from .providers.corporate.investor_positioning import PortfolioOutput, get_portfolio_data
@@ -36,7 +36,6 @@ from .providers.private_access import PRIVATE_SERIES, get_private_series_current
 from .providers.private_access.panels import (
     PANEL_SOURCES,
     SRC_BREADTH,
-    SRC_CALENDAR,
     SRC_CAPE,
     SRC_FEAR_GREED,
     SRC_PE_SPREAD,
@@ -80,7 +79,6 @@ class DataFactory:
             return None, None
         return times.iloc[0].strftime("%Y-%m-%d"), times.iloc[-1].strftime("%Y-%m-%d")
 
-
     def _slice_recent_timeseries(self, frame: TimeSeriesDataFrame, period: str) -> TimeSeriesDataFrame:
         if frame.empty or "time" not in frame.columns:
             return TimeSeriesDataFrame.make_empty()
@@ -91,8 +89,7 @@ class DataFactory:
         if cutoff is None:
             # Reset like the filtered branch below, so every period returns the
             # same shape and a fresh object.
-            out = TimeSeriesDataFrame(frame.reset_index(drop=True),
-                                      name=frame.name, chart_meta=frame.chart_meta)
+            out = TimeSeriesDataFrame(frame.reset_index(drop=True), name=frame.name, chart_meta=frame.chart_meta)
             out.name = frame.name
             return out
         recent = frame[pd.to_datetime(frame["time"], errors="coerce") >= cutoff].reset_index(drop=True)
@@ -233,8 +230,7 @@ class DataFactory:
         if name in MARKET_INDICATOR_REGISTRY:
             indicator = MARKET_INDICATOR_REGISTRY[name]
             if indicator.get_recent_history is not None:
-                chunk = indicator.get_recent_history(indicator.key, period=period,
-                                                     force_refresh=force_refresh)
+                chunk = indicator.get_recent_history(indicator.key, period=period, force_refresh=force_refresh)
                 chunk.frame.name = name.split(":", 1)[-1]
                 return chunk
         if self._is_economic_indicator(name):

@@ -1,6 +1,10 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+
+if TYPE_CHECKING:
+    from ..guru.personas import PersonaRegistry
 
 
 DepthMode = Literal["auto", "recent", "full"]

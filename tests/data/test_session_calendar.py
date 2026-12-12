@@ -19,15 +19,9 @@ from TerraFin.data.cache import registry as cache_registry_module
 from TerraFin.data.cache.serializers import ColumnarTimeSeriesSerializer
 from TerraFin.data.providers.market import yfinance as yfinance_provider
 from TerraFin.data.providers.market.session_calendar import (
-    ASX,
-    EURONEXT_PARIS,
-    HKEX,
     KRX,
     LSE,
     NYSE,
-    SIX_SWISS,
-    SSE,
-    SZSE,
     TSE,
     XETRA,
     is_cache_stale_by_session,

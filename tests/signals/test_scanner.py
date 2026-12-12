@@ -1,8 +1,6 @@
 """Tests for the alerting scanner."""
-import pandas as pd
-import pytest
 
-from TerraFin.analytics.analysis.patterns import Signal
+import pandas as pd
 
 
 def _make_ohlc(closes: list[float]) -> pd.DataFrame:

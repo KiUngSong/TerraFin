@@ -50,7 +50,7 @@ from TerraFin.interface.pages.calendar.data_routes import create_calendar_data_r
 from TerraFin.interface.pages.calendar.routes import create_calendar_router
 from TerraFin.interface.pages.calendar.state import reset_calendar_state
 from TerraFin.interface.pages.chart.formatters import format_dataframe
-from TerraFin.interface.pages.chart.routes import CHART_PATH, create_chart_router
+from TerraFin.interface.pages.chart.routes import create_chart_router
 from TerraFin.interface.pages.chart.state import reset_chart_state
 from TerraFin.interface.core.config import RuntimeConfigError, load_runtime_config
 from TerraFin.interface.pages.terminal.data_routes import create_terminal_data_router

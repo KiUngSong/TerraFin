@@ -4,7 +4,6 @@ import pytest
 
 from TerraFin.configuration import WatchlistConfig
 from TerraFin.data.watchlist_service import (
-    WatchlistConfigurationError,
     WatchlistNotFoundError,
     WatchlistService,
     WatchlistValidationError,
@@ -42,8 +41,7 @@ class _FakeCollection:
         return self._db.update_one(query, update, upsert)
 
 
-def _make_service(initial_items: list[dict] | None = None) -> tuple[WatchlistService, _FakeMongoDB]:
-    import TerraFin.data.watchlist_service as mod
+def _make_service(monkeypatch, initial_items: list[dict] | None = None) -> tuple[WatchlistService, _FakeMongoDB]:
 
     fake_db = _FakeMongoDB()
     if initial_items is not None:
@@ -64,8 +62,6 @@ def _make_service(initial_items: list[dict] | None = None) -> tuple[WatchlistSer
     # Patch MongoClient so the service uses our fake
     import TerraFin.data.watchlist_service as watchlist_mod
 
-    original_mongo = watchlist_mod.MongoClient
-
     class _FakeClient:
         def __init__(self, *a, **kw):
             pass
@@ -73,7 +69,7 @@ def _make_service(initial_items: list[dict] | None = None) -> tuple[WatchlistSer
         def __getitem__(self, db_name):
             return {config.collection: _FakeCollection(fake_db)}
 
-    watchlist_mod.MongoClient = _FakeClient  # type: ignore
+    monkeypatch.setattr(watchlist_mod, "MongoClient", _FakeClient)
     svc._client = _FakeClient()
 
     return svc, fake_db
@@ -123,7 +119,7 @@ def test_get_watchlist_snapshot_all(monkeypatch):
         {"symbol": "AAPL", "name": "Apple", "move": "+1%", "tags": ["tech"]},
         {"symbol": "GLD", "name": "Gold ETF", "move": "-0.5%", "tags": ["commodities"]},
     ]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.get_watchlist_snapshot()
     assert len(result) == 2
 
@@ -134,14 +130,14 @@ def test_get_watchlist_snapshot_filter_by_group(monkeypatch):
         {"symbol": "GLD", "name": "Gold ETF", "move": "-0.5%", "tags": ["commodities"]},
         {"symbol": "NVDA", "name": "Nvidia", "move": "+2%", "tags": ["tech", "ai"]},
     ]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.get_watchlist_snapshot(group="tech")
     assert {r["symbol"] for r in result} == {"AAPL", "NVDA"}
 
 
 def test_get_watchlist_snapshot_filter_case_insensitive(monkeypatch):
     items = [{"symbol": "AAPL", "name": "Apple", "move": "+1%", "tags": ["tech"]}]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.get_watchlist_snapshot(group="TECH")
     assert len(result) == 1
 
@@ -151,7 +147,7 @@ def test_get_watchlist_snapshot_filter_case_insensitive(monkeypatch):
 
 def test_set_tags_replaces(monkeypatch):
     items = [{"symbol": "AAPL", "name": "Apple", "move": "+1%", "tags": ["tech"]}]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.set_tags("AAPL", ["mega-cap", "dividends"])
     aapl = next(r for r in result if r["symbol"] == "AAPL")
     assert sorted(aapl["tags"]) == ["dividends", "mega-cap"]
@@ -159,7 +155,7 @@ def test_set_tags_replaces(monkeypatch):
 
 def test_set_tags_normalizes(monkeypatch):
     items = [{"symbol": "AAPL", "name": "Apple", "move": "+1%", "tags": []}]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.set_tags("AAPL", ["TECH", "TECH"])
     aapl = next(r for r in result if r["symbol"] == "AAPL")
     assert aapl["tags"] == ["TECH"]
@@ -167,7 +163,7 @@ def test_set_tags_normalizes(monkeypatch):
 
 def test_add_tags_merges(monkeypatch):
     items = [{"symbol": "AAPL", "name": "Apple", "move": "+1%", "tags": ["tech"]}]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.add_tags("AAPL", ["ai", "tech"])  # "tech" already present
     aapl = next(r for r in result if r["symbol"] == "AAPL")
     assert sorted(aapl["tags"]) == ["ai", "tech"]
@@ -175,14 +171,14 @@ def test_add_tags_merges(monkeypatch):
 
 def test_remove_tags(monkeypatch):
     items = [{"symbol": "AAPL", "name": "Apple", "move": "+1%", "tags": ["tech", "ai"]}]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.remove_tags("AAPL", ["tech"])
     aapl = next(r for r in result if r["symbol"] == "AAPL")
     assert aapl["tags"] == ["ai"]
 
 
 def test_set_tags_unknown_symbol_raises(monkeypatch):
-    svc, _ = _make_service([])
+    svc, _ = _make_service(monkeypatch, [])
     with pytest.raises(WatchlistNotFoundError):
         svc.set_tags("FAKE", ["tech"])
 
@@ -196,7 +192,7 @@ def test_rename_group_updates_all_items(monkeypatch):
         {"symbol": "MSFT", "name": "Microsoft", "move": "+0.5%", "tags": ["tech"]},
         {"symbol": "GLD", "name": "Gold", "move": "-0.5%", "tags": ["commodities"]},
     ]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.rename_group("tech", "technology")
     by_symbol = {r["symbol"]: r for r in result}
     assert "technology" in by_symbol["AAPL"]["tags"]
@@ -206,7 +202,7 @@ def test_rename_group_updates_all_items(monkeypatch):
 
 
 def test_rename_group_empty_name_raises(monkeypatch):
-    svc, _ = _make_service([])
+    svc, _ = _make_service(monkeypatch, [])
     with pytest.raises(WatchlistValidationError):
         svc.rename_group("tech", "")
 
@@ -220,7 +216,7 @@ def test_list_groups_counts_correctly(monkeypatch):
         {"symbol": "MSFT", "name": "Microsoft", "move": "+0.5%", "tags": ["tech"]},
         {"symbol": "GLD", "name": "Gold", "move": "-0.5%", "tags": []},
     ]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     groups = svc.list_groups()
     by_tag = {g["tag"]: g["count"] for g in groups}
     assert by_tag["tech"] == 2
@@ -234,7 +230,7 @@ def test_list_groups_counts_correctly(monkeypatch):
 def test_legacy_doc_without_tags_loads_empty(monkeypatch):
     """Existing Mongo docs without 'tags' key round-trip to tags=[]."""
     items = [{"symbol": "AAPL", "name": "Apple", "move": "+1%"}]  # no tags key
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.get_watchlist_snapshot()
     assert result[0]["tags"] == []
 
@@ -249,7 +245,7 @@ def test_delete_group_removes_sole_group_items(monkeypatch):
         {"symbol": "CCC", "name": "C", "move": "+1%", "tags": ["Bio", "monitor"]},
         {"symbol": "DDD", "name": "D", "move": "+1%", "tags": ["Core"]},
     ]
-    svc, _ = _make_service(items)
+    svc, _ = _make_service(monkeypatch, items)
     result = svc.delete_group("Bio")
     by_symbol = {i["symbol"]: i for i in result}
     assert "AAA" not in by_symbol            # only group was Bio → item removed

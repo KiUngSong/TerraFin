@@ -27,6 +27,7 @@ Import order in this `__init__` matters: low-level data modules
 loading. By the time the storage layer re-imports `agent.runtime`, the
 symbols it needs are already bound on the package namespace.
 """
+# ruff: noqa: I001  # layer order below breaks an import cycle
 
 # Layer 1: pure data types and helpers - no agent-internal deps.
 from .artifacts import (

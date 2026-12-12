@@ -1,12 +1,11 @@
 """Tests for deterministic risk-aware position sizing (portfolio/sizing.py)."""
 
-import math
-
 from TerraFin.analytics.analysis.portfolio.sizing import (
     SizingInput,
     annualized_volatility,
     size_book,
 )
+
 
 _EPS = 1e-9
 

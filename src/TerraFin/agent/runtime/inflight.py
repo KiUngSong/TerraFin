@@ -29,6 +29,7 @@ from pathlib import Path
 
 from TerraFin.env import resolve_state_dir
 
+
 FREE = "free"            # demonstrably nobody holds it
 CONTENDED = "contended"  # demonstrably some writer holds it, here or elsewhere
 UNKNOWN = "unknown"      # locking is unusable here; no verdict is possible

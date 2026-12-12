@@ -19,7 +19,6 @@ DEFAULT_CACHE_INTERVALS = {
     "fear_greed": 300,
     "top_companies": 86400,
     "fred": 259200,
-    "yfinance": 43200,
     "portfolio": 259200,
     "ticker_info": 43200,
     "sec_filings": 2592000,

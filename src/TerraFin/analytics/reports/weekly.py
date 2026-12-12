@@ -16,7 +16,6 @@ import re
 import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
 
 log = logging.getLogger(__name__)
 
