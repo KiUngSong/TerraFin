@@ -24,6 +24,7 @@ Paths are under `src/TerraFin/` unless they start with `tests/`, `scripts/` or
 | Chat capture | One model call per user message that saves any holding the user states. |
 | Memory hint | One fixed paragraph (`MEMORY_HINT` in `agent/memory/hook.py`) pinned to every model request while memory is on. It says memory exists and which tool reads what. |
 | Overview | What `working_memory` returns: market claims, a holdings summary, the watchlist count and an optional focus ticker's memory, within a character budget. |
+| Focus ticker | The symbol the overview's FOCUS section is about. The model picks it when it calls `working_memory`. The drawer and the deep research pointer instead use the latest `ticker` or `symbol` argument among the session's tool calls (`focus_ticker` in `agent/runtime/session.py`), so the two can differ. |
 
 ```mermaid
 flowchart TD
@@ -64,12 +65,30 @@ flowchart TD
 | Writer | Writes | Code |
 |---|---|---|
 | Chat capture | Holdings | `capture_holdings_from_utterance` in `agent/memory/service.py` |
-| Model tools | Holdings and why-notes; retires market claims | [Surfaces](#surfaces) |
+| Model tools | Holdings and reasons to watch; retires market claims | [Surfaces](#surfaces) |
 | Newsletter job | Market claims | `upsert_market_claims` in `agent/memory/writers.py` |
 | `POST /agent/api/put-market-state` | One manual market claim, HTTP only | `agent/service/service.py` |
 | Deep research | Research pointers | [Deep research seams](#deep-research-seams) |
 
 Expiry ([Store](#2-store)) and the drawer's reset only remove.
+
+**A holding has two writers in the same turn.**
+
+- Chat capture runs first, before the model sees the message, and saves what
+  the user stated.
+- The model's `remember_holding` and `close_holding` are the fallback for what
+  capture missed. The `[CAPTURED THIS TURN]` lines tell the model what capture
+  saved, and both tool descriptions tell it to save, or close on a full sale,
+  only a holding not listed there, or to correct one.
+- A fact saved by both is one active row: an identical write is a no-op, and
+  a differing one supersedes the active row ([Store](#2-store)).
+- The fallback follows its own rules, not capture's:
+    - On a held name, a plain `remember_holding` replaces the cost basis, so
+      its description keeps that for a correction and asks for `add_on=true`
+      on a further buy.
+    - `add_on=true` refuses a name not held, while capture's add creates the
+      holding with no cost.
+    - Only capture refuses a short stated over a long position.
 
 **Chat capture** (`extract_holdings` in `agent/memory/extractor.py`):
 
@@ -98,6 +117,17 @@ wrong, but never write one. Market claims come from the newsletter,
 ranked market drivers and one `_cap_overflow` row naming the drivers left out.
 In one transaction the writer upserts each claim and supersedes this source's
 claims missing from the batch. A batch with no valid claim retires nothing.
+
+**Two market writers share keys.** The newsletter and the manual route write
+the same `(horizon, key)` space:
+
+- Any write replaces the active row for its `(horizon, key)`. A newsletter
+  resend overwrites a manual fix.
+- A manual fix keeps the replaced row's rank, so it keeps its overview slot.
+- When the newsletter drops a key, it retires its own row and any manual fix
+  of it, however many times the fix was fixed.
+- `regime` lives only in `structural`, and `_cap_overflow` only in `tactical`
+  (`SIDECAR_HORIZONS`), so no writer can leave two active.
 
 ### 2. Store
 
@@ -131,7 +161,7 @@ Every record class is in `agent/memory/contracts.py`.
 |---|---|---|---|
 | `market` | `MarketStateItem` | `(horizon, key)` | A claim of one or two sentences, its `horizon` (`structural`, `theme`, `tactical`), `source`, `evidence` and `rank`. Key `regime` is the climate line. Live-data keys such as `fear_greed` are never stored. |
 | `holding` | `Holding` | symbol | `cost_basis`, `size_hint` (`short` marks a short) and up to 10 `add_ons`. An add-on never moves the cost basis. |
-| `interest_note` | `InterestNote` | symbol | `why`. The watchlist, not memory, owns which symbols are watched. |
+| `interest_note` | `InterestNote` | symbol | `why`: the user's reason to watch it. The watchlist, not memory, owns which symbols are watched. A note needs the symbol on the watchlist only when written: it stays after the symbol leaves, and FOCUS and `memory_get` still show it. |
 | `research_note` | `ResearchNote` | `question_hash` | `task_id`, `title`, `tickers`, `report_status`. No question text, claim or figure. |
 
 ## What the model sees
@@ -154,7 +184,7 @@ The overview, in order:
       stale.
 - **HOLDINGS:** at most 6 open positions, then at most 6 closed ones.
 - **INTERESTS:** the watchlist count only.
-- **FOCUS:** with a focus ticker, its holding, why-note and at most 2 research
+- **FOCUS:** with a focus ticker, its holding, reason to watch and at most 2 research
   pointers.
 
 Budget:

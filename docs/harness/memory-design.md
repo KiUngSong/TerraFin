@@ -102,8 +102,9 @@ The model can retire a market claim but never writes one. Here:
 
 - For the newsletter, the checked input is its structured data. Live-data
   keys such as `fear_greed` are skipped.
-- One newsletter run replaces that source's claims. Other writers' rows stay
-  unless they share a `(horizon, key)` with a new claim, which supersedes them.
+- One newsletter run replaces that source's claims, and any manual fix of them.
+  Other manual rows stay unless they share a `(horizon, key)` with a new claim,
+  which supersedes them.
     - An empty or failed extract retires nothing.
     - A retired row is marked `superseded` with no successor.
 - The `regime` claim describes current conditions, not a multi-year story,
@@ -127,7 +128,7 @@ separate: the watchlist records what the user follows, holdings record what
 the user owns.
 
 - The live watchlist owns which symbols are watched, and memory does not copy
-  it. Memory adds only an optional why-note per symbol.
+  it. Memory adds only an optional reason to watch per symbol.
 - Holdings keep what the watchlist cannot: cost basis, a size hint and add-on
   fills.
     - `size_hint` is free text, so no weighted average is computed.
@@ -163,13 +164,25 @@ When the question needs memory:
 
 Writers, the extractor and its guards: [Capture](memory.md#1-capture).
 
+- **Holdings have a primary writer and a fallback.**
+    - Chat capture is the primary writer. It runs on every message, so a
+      stated holding is saved even when the model does not act on it.
+    - The model's `remember_holding` and `close_holding` are the fallback for
+      what capture missed, such as a timeout or a phrasing the extractor
+      skipped. The model sees what capture saved and acts only on the rest.
+    - The fallback has looser guards. On a held name, a plain
+      `remember_holding` replaces the cost basis, so its description keeps
+      that for a correction and asks for `add_on=true` on a further buy. The
+      guards below are capture's.
+    - Both write through the same store, so a fact saved twice is one active
+      row.
 - **Capture**
     - The extractor reads the message with the held names and costs. The
       service still checks each action against the held row before it writes.
     - **Capture never overwrites a cost basis without a correction.** A buy at
       a new price is an add-on fill.
     - Capture does not turn every ticker mention into a holding, and does not
-      write why-notes.
+      write reasons to watch.
     - "I sold X" never becomes a short.
 - Only the newsletter and manual HTTP writes set MarketState. The model may
   retire a claim the user says is wrong or out of date, but never writes one.
