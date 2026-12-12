@@ -322,7 +322,8 @@ def _wait_for_server_startup(
     proc: subprocess.Popen,
     host: str,
     port: int,
-    timeout_s: float = 5.0,
+    # The loop returns as soon as the port listens or the process exits, so this bounds only a slow start.
+    timeout_s: float = 60.0,
     poll_interval_s: float = 0.1,
 ) -> bool:
     deadline = time.monotonic() + timeout_s
@@ -385,6 +386,17 @@ def start_server() -> int:
         _write_pid(proc.pid)
         if not _wait_for_server_startup(proc, runtime_config.host, runtime_config.port):
             _remove_pid_file()
+            # A hung child would otherwise outlive the failed start in its own session.
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        pass  # The startup error below still reports the failure.
             raise RuntimeError("Server process failed during startup. Check interface_server.log for details.")
         return proc.pid
     finally:

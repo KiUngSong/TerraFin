@@ -119,12 +119,22 @@ def test_stop_server_uses_listener_pid_when_pid_file_is_missing(monkeypatch) -> 
 
 
 def test_start_server_raises_when_process_never_binds_port(monkeypatch, tmp_path) -> None:
+    stopped: list[str] = []
+
     class _FakeProc:
         pid = 4321
 
         @staticmethod
         def poll():
             return None
+
+        @staticmethod
+        def terminate():
+            stopped.append("terminate")
+
+        @staticmethod
+        def wait(timeout=None):
+            return -15
 
     writes: list[int] = []
     removed: list[str] = []
@@ -151,3 +161,4 @@ def test_start_server_raises_when_process_never_binds_port(monkeypatch, tmp_path
 
     assert writes == [4321]
     assert removed == ["removed"]
+    assert stopped == ["terminate"]
