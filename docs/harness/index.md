@@ -144,8 +144,7 @@ A hook can implement any of these:
   is the hook's state for the turn.
 - `pinned_context` returns text for one model request. It runs before every
   model call of the turn.
-- `user_message_metadata` and `reply_metadata` add metadata to the user's
-  message and to each reply.
+- `user_message_metadata` adds metadata to the user's message.
 - `after_tool` runs after each tool result is appended.
 - `after_completion` runs once per background task, when it finishes.
 - `owned_metadata_tags` lists the metadata tags that mark the messages the

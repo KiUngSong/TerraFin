@@ -2,6 +2,8 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AgentShellDrawer } from './layout';
+import { capturedMemoryRow, focusTicker } from './memory';
+import { MemoryDrawer } from './MemoryDrawer';
 import { ResearchReportCard } from './ResearchReportCard';
 import { readResearchReport, ResearchReport } from './researchReport';
 import { TurnActivityGroup, TurnFooter } from './TurnActivityGroup';
@@ -772,6 +774,8 @@ const GlobalAgentWidget: React.FC = () => {
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
   const [showWarmupHint, setShowWarmupHint] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<AgentShellDrawer>(null);
+  // Null until a holdings-snapshot call succeeds or answers agent_memory_disabled. False means memory is off on the server.
+  const [memoryAvailable, setMemoryAvailable] = useState<boolean | null>(null);
   const [showPromptSuggestions, setShowPromptSuggestions] = useState(false);
   const [creatingSession, setCreatingSession] = useState(false);
   const [sending, setSending] = useState(false);
@@ -952,6 +956,7 @@ const GlobalAgentWidget: React.FC = () => {
   const promptSuggestions = DEFAULT_PROMPTS;
   const isSessionsDrawerOpen = activeDrawer === 'sessions';
   const isActivityDrawerOpen = activeDrawer === 'activity';
+  const isMemoryDrawerOpen = activeDrawer === 'memory';
   const showSessionLabel = Boolean(currentSessionLabel);
   const primaryRuntimeModelLabel = activeRuntimeModel
     ? `${newChatRuntimeModel ? 'Chat: ' : ''}${activeRuntimeModel.providerLabel} / ${activeRuntimeModel.modelId}`
@@ -965,6 +970,34 @@ const GlobalAgentWidget: React.FC = () => {
     setActiveDrawer((current) => (current === drawer ? null : drawer));
     setShowPromptSuggestions(false);
   }, []);
+
+  const loadMemory = useCallback((url: string) => fetchRuntimeJson<unknown>(url, {}, 'Loading memory'), []);
+  const resetMemory = useCallback(
+    () =>
+      fetchRuntimeJson<unknown>(
+        '/agent/api/reset-memory',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) },
+        'Resetting memory'
+      ).catch((error: unknown) => {
+        throw new Error(parseRuntimeError(error, 'The reset did not confirm.'));
+      }),
+    []
+  );
+
+  useEffect(() => {
+    if (!isOpen || memoryAvailable !== null) {
+      return;
+    }
+    // Retry on each open until success or agent_memory_disabled.
+    loadMemory('/agent/api/holdings-snapshot').then(
+      () => setMemoryAvailable(true),
+      (payload) => {
+        if ((payload as any)?.error?.code === 'agent_memory_disabled') {
+          setMemoryAvailable(false);
+        }
+      }
+    );
+  }, [isOpen, loadMemory, memoryAvailable]);
 
   const fetchSessionPayload = useCallback(async (sessionId: string) => {
     return fetchRuntimeJson<HostedAgentSession>(
@@ -2218,24 +2251,6 @@ const GlobalAgentWidget: React.FC = () => {
           <div className="tf-agent-widget__header-actions">
             <button
               type="button"
-              className={`tf-agent-widget__header-button ${
-                isSessionsDrawerOpen ? 'tf-agent-widget__header-button--active' : ''
-              }`}
-              onClick={() => toggleDrawer('sessions')}
-              disabled={loadingHistory || !chatAvailable}
-            >
-              Sessions
-            </button>
-            <button
-              type="button"
-              className="tf-agent-widget__header-button"
-              onClick={handleClear}
-              disabled={sending || creatingSession || !chatAvailable}
-            >
-              New
-            </button>
-            <button
-              type="button"
               className="tf-agent-widget__header-button tf-agent-widget__close"
               onClick={() => setIsOpen(false)}
               aria-label={`Close ${AGENT_UI_NAME}`}
@@ -2245,8 +2260,7 @@ const GlobalAgentWidget: React.FC = () => {
           </div>
         </div>
 
-        {primaryRuntimeModelLabel || showSessionLabel || newChatRuntimeModelLabel || hasActivity ? (
-          <div className="tf-agent-widget__header-sub">
+        <div className="tf-agent-widget__header-sub">
             {primaryRuntimeModelLabel ? (
               <span className="tf-agent-widget__meta-pill tf-agent-widget__meta-pill--inline">
                 {primaryRuntimeModelLabel}
@@ -2271,8 +2285,40 @@ const GlobalAgentWidget: React.FC = () => {
                 {newChatRuntimeModelLabel}
               </span>
             ) : null}
+            {/* The panel's own actions sit on the model row, which has the room. */}
+            <div className="tf-agent-widget__header-actions tf-agent-widget__sub-actions">
+              <button
+                type="button"
+                className={`tf-agent-widget__header-button ${
+                  isSessionsDrawerOpen ? 'tf-agent-widget__header-button--active' : ''
+                }`}
+                onClick={() => toggleDrawer('sessions')}
+                disabled={loadingHistory || !chatAvailable}
+              >
+                Sessions
+              </button>
+              {memoryAvailable ? (
+                <button
+                  type="button"
+                  className={`tf-agent-widget__header-button ${
+                    isMemoryDrawerOpen ? 'tf-agent-widget__header-button--active' : ''
+                  }`}
+                  onClick={() => toggleDrawer('memory')}
+                  aria-expanded={isMemoryDrawerOpen}
+                >
+                  Memory
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="tf-agent-widget__header-button"
+                onClick={handleClear}
+                disabled={sending || creatingSession || !chatAvailable}
+              >
+                New
+              </button>
+            </div>
           </div>
-        ) : null}
 
         <div className="tf-agent-widget__body">
           {isSessionsDrawerOpen ? (
@@ -2329,6 +2375,18 @@ const GlobalAgentWidget: React.FC = () => {
                   No saved sessions yet. Once you start chatting, recent conversations will appear here.
                 </div>
               )}
+            </div>
+          ) : null}
+
+          {isMemoryDrawerOpen ? (
+            <div className="tf-agent-widget__drawer" aria-label="Memory">
+              <MemoryDrawer
+                focus={focusTicker(activeSession?.capabilityCalls || [])}
+                load={loadMemory}
+                reset={resetMemory}
+                busy={sending}
+                onOpenResearchNote={showReport}
+              />
             </div>
           ) : null}
 
@@ -2451,6 +2509,11 @@ const GlobalAgentWidget: React.FC = () => {
                           </button>
                         ))}
                         <div className="tf-agent-ask__hint">Or type your own answer below.</div>
+                      </div>
+                    ) : null}
+                    {message.role === 'user' && capturedMemoryRow(message.metadata) ? (
+                      <div className="tf-agent-turn tf-agent-task-notice tf-agent-memory__captured">
+                        {capturedMemoryRow(message.metadata)}
                       </div>
                     ) : null}
                     {turnEndingRow(message) ? (

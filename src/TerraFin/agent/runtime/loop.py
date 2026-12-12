@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import threading
@@ -42,6 +43,7 @@ _logger = logging.getLogger(__name__)
 
 CONVERSATION_STATE_METADATA_KEY = "conversationState"
 USAGE_TOTALS_METADATA_KEY = "usageTotals"
+PINNED_CONTEXT_HASH_METADATA_KEY = "pinnedContextHash"
 # Set on the reply of a turn that did not end on its own: "interrupted" when the
 # user stopped it, "length" when the reply is cut at the output limit, and
 # "step_limit" when the last step had to answer with tools off.
@@ -195,6 +197,9 @@ class TerraFinHostedAgentLoop:
         self._transcript_stamps: dict[str, datetime | None] = {}
         self._cache_lock = threading.RLock()
         self.hooks = default_turn_hooks(self) if hooks is None else tuple(hooks)
+        runtime.bind_completion_listener(
+            lambda session_id, marker: self._call_hooks("after_completion", session_id, marker, marker.get("result"))
+        )
         self._owned_metadata_tags: frozenset[str] = frozenset().union(*self._call_hooks("owned_metadata_tags"))
 
     def _call_hooks(self, method: str, *args: Any) -> list[Any]:
@@ -218,16 +223,25 @@ class TerraFinHostedAgentLoop:
         conversation: TerraFinHostedConversation,
         turn_states: list[tuple[TerraFinTurnHook, Any]],
         base: TerraFinTurnOptions | None,
-    ) -> TerraFinTurnOptions | None:
-        """`base` with the hooks' pinned text ahead of its own, or None when both are empty."""
+    ) -> tuple[TerraFinTurnOptions | None, str]:
+        """`base` with the hooks' pinned text ahead of its own (None when both are empty), and the hooks' text."""
         parts = [
             self._call_hook(hook, "pinned_context", session_id, conversation, state) for hook, state in turn_states
         ]
         hook_text = "\n\n".join(part for part in parts if part)
         pinned = "\n\n".join(part for part in [hook_text, base.pinned_context if base else ""] if part)
         if not pinned:
-            return base
-        return replace(base or TerraFinTurnOptions(), pinned_context=pinned)
+            return base, hook_text
+        return replace(base or TerraFinTurnOptions(), pinned_context=pinned), hook_text
+
+    def _hook_metadata(
+        self, session_id: str, turn_states: list[tuple[TerraFinTurnHook, Any]], method: str
+    ) -> dict[str, Any]:
+        """The hooks' `method` metadata for this turn, merged in hook order."""
+        merged: dict[str, Any] = {}
+        for hook, state in turn_states:
+            merged.update(self._call_hook(hook, method, session_id, state) or {})
+        return merged
 
     def _is_hook_owned(self, message: TerraFinConversationMessage) -> bool:
         return any(message.metadata.get(tag) for tag in self._owned_metadata_tags)
@@ -429,6 +443,7 @@ class TerraFinHostedAgentLoop:
         user_message = TerraFinConversationMessage(
             role="user",
             content=content,
+            metadata=self._hook_metadata(session_id, turn_states, "user_message_metadata"),
             blocks=(make_text_block(content),),
         )
         self._append_conversation_message(conversation, user_message, added=added)
@@ -454,7 +469,7 @@ class TerraFinHostedAgentLoop:
             definition = self.runtime.get_session_definition(session_id)
             context = self.runtime.get_session(session_id)
             tools = self.tool_adapter.list_tools_for_session(session_id)
-            options = self._turn_options(
+            options, hook_pinned = self._turn_options(
                 session_id,
                 conversation,
                 turn_states,
@@ -475,6 +490,11 @@ class TerraFinHostedAgentLoop:
                 if turn.usage is not None
                 else {}
             )
+            # The hooks' pinned text is not persisted, so its hash records which one the model saw.
+            if hook_pinned:
+                usage_metadata[PINNED_CONTEXT_HASH_METADATA_KEY] = hashlib.sha256(
+                    hook_pinned.encode("utf-8")
+                ).hexdigest()[:16]
 
             # No step remains to read a result, so a call made on the last step
             # is dropped unrun.
@@ -833,7 +853,6 @@ class TerraFinHostedAgentLoop:
             if task_id:
                 delivered_task_ids.add(task_id)
                 self.runtime.session_store.clear_pending_completions(session_id, task_ids=(task_id,))
-            self._call_hooks("after_completion", session_id, marker, marker.get("result"))
         self._persist_conversation_runtime_state(session_id, conversation)
 
     def _build_completion_delivery_message(

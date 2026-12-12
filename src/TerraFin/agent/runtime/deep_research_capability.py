@@ -373,6 +373,7 @@ def run_deep_research(
         title=_title(result.report, question),
         status=_STATUS[result.status],
         documents=urls,
+        focus=task.focus_ticker if task is not None else None,
     )
     if isinstance(model, HostedResearchModel):
         usage = dict(model.usage)

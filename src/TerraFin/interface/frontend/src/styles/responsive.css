@@ -984,6 +984,26 @@
   border-radius: var(--tf-radius);
 }
 
+/* What a turn wrote to memory sits right under the user message, on its side. */
+.tf-agent-memory__captured {
+  align-self: flex-end;
+}
+
+.tf-agent-memory__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tf-space-2);
+  min-width: 0;
+}
+
+.tf-agent-memory__symbol {
+  flex-shrink: 0;
+  font-size: var(--tf-fs-xs);
+  font-weight: 700;
+  font-family: var(--tf-mono);
+  color: var(--tf-text-strong);
+}
+
 /* A turn that died: a full-width rule under its last message. */
 .tf-agent-turn-divider {
   padding-top: var(--tf-space-2);
@@ -1126,7 +1146,7 @@
   border: none;
   background: var(--tf-amber);
   color: var(--tf-bg);
-  padding: 11px 18px;
+  padding: 6px 14px;
 }
 
 /* Light amber is too light for --tf-bg text to clear AA, so text goes dark. */
@@ -1145,7 +1165,7 @@
   border: 1px solid var(--tf-border);
   background: var(--tf-bg-elevated);
   color: var(--tf-text);
-  padding: 11px 18px;
+  padding: 6px 14px;
 }
 
 .tf-agent-secondary:disabled {
@@ -1332,6 +1352,10 @@
   margin-top: 8px;
   padding-bottom: 4px;
   flex-wrap: wrap;
+}
+
+.tf-agent-widget__sub-actions {
+  margin-left: auto;
 }
 
 .tf-agent-widget__runtime-chip {
@@ -2123,22 +2147,6 @@
   .tf-agent-widget__header {
     gap: 8px;
     padding: 6px 4px 10px 4px;
-    /* Wrap actions to their own row so the title shows in FULL (no "TerraFi…"
-       truncation) — there's vertical room above the model-chip line. */
-    flex-wrap: wrap;
-  }
-  .tf-agent-widget__title-group {
-    flex: 1 1 100%;
-  }
-  .tf-agent-widget__title {
-    /* full row now — let it show completely */
-    overflow: visible;
-    text-overflow: clip;
-  }
-  .tf-agent-widget__header-actions {
-    gap: 6px;
-    flex: 1 1 100%;
-    justify-content: flex-start;
   }
 
   .tf-agent-widget__close {

@@ -329,6 +329,54 @@ class WatchlistResponse(_PermissiveResponse):
     pass
 
 
+class MarketStateMemoryResponse(_PermissiveResponse):
+    pass
+
+
+class WorkingMemoryResponse(_PermissiveResponse):
+    pass
+
+
+class HoldingsSnapshotResponse(_PermissiveResponse):
+    pass
+
+
+class InterestsSnapshotResponse(_PermissiveResponse):
+    pass
+
+
+class ResearchNotesResponse(_PermissiveResponse):
+    pass
+
+
+class MemoryGetResponse(_PermissiveResponse):
+    symbol: str | None = None
+
+
+class RememberHoldingResponse(_PermissiveResponse):
+    pass
+
+
+class CloseHoldingResponse(_PermissiveResponse):
+    pass
+
+
+class RememberInterestResponse(_PermissiveResponse):
+    pass
+
+
+class ForgetInterestResponse(_PermissiveResponse):
+    pass
+
+
+class RetireMarketClaimResponse(_PermissiveResponse):
+    pass
+
+
+class PutMarketStateResponse(_PermissiveResponse):
+    pass
+
+
 class FcfHistoryResponse(_PermissiveResponse):
     ticker: str | None = None
 

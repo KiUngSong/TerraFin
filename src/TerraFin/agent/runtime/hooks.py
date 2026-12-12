@@ -41,11 +41,15 @@ class TerraFinTurnHook(Protocol):
         """
         return None
 
+    def user_message_metadata(self, session_id: str, state: Any) -> Mapping[str, Any] | None:
+        """Metadata merged into this turn's user message, given `before_turn`'s state."""
+        return None
+
     def after_tool(self, session_id: str, invocation: TerraFinToolInvocationResult) -> None:
         return None
 
     def after_completion(self, session_id: str, marker: Mapping[str, Any], result: Any) -> None:
-        """Runs once per background completion delivered into the conversation."""
+        """Runs once per background task, when it finishes and before its completion is delivered."""
         return None
 
     def owned_metadata_tags(self) -> frozenset[str]:
@@ -58,5 +62,7 @@ class TerraFinTurnHook(Protocol):
 
 
 def default_turn_hooks(loop: "TerraFinHostedAgentLoop") -> tuple[TerraFinTurnHook, ...]:
-    """The hooks every loop runs unless it is given its own. None ship yet."""
-    return ()
+    # Imported here: the memory hook subclasses TerraFinTurnHook from this module.
+    from ..memory.hook import MemoryTurnHook
+
+    return (MemoryTurnHook(loop.runtime, loop=loop),)

@@ -282,9 +282,10 @@ class TerraFinGoogleResponsesProvider(TerraFinModelProvider):
                     ],
                 )
 
-        payload: dict[str, Any] = {
-            "contents": contents,
-            "tools": [
+        payload: dict[str, Any] = {"contents": contents}
+        # A call with no tools (chat capture) sends no tool fields: an empty declaration list is invalid.
+        if tools:
+            payload["tools"] = [
                 {
                     "functionDeclarations": [
                         {
@@ -295,13 +296,12 @@ class TerraFinGoogleResponsesProvider(TerraFinModelProvider):
                         for tool in tools
                     ]
                 }
-            ],
-            "toolConfig": {
+            ]
+            payload["toolConfig"] = {
                 "functionCallingConfig": {
                     "mode": "NONE" if options.tool_choice == "none" else "AUTO",
                 }
-            },
-        }
+            }
         instruction_lines = (
             [
                 *system_lines,

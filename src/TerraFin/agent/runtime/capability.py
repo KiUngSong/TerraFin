@@ -662,14 +662,204 @@ def build_default_capability_registry(
                 name="watchlist",
                 category="portfolio_memory",
                 description=(
-                    "Fetch the user's current watchlist — same data as the "
-                    "WatchlistSection widget. Standalone now; was previously "
-                    "bundled inside `market_snapshot`."
+                    "The user's live watchlist, the source of truth for membership. "
+                    "Call this for list-scoped questions: what's moving on my list, "
+                    "compare watching vs holding. "
+                    "Do not treat watchlist names as holdings."
                 ),
                 handler=resolved_service.watchlist,
                 summary="The user's current watchlist (read-only).",
                 http_route_path="/agent/api/watchlist",
                 response_model_name="WatchlistResponse",
+            ),
+            TerraFinCapability(
+                name="market_state",
+                category="portfolio_memory",
+                description=(
+                    "Inspect FullMemory MarketState claims (structural/theme/tactical). "
+                    "working_memory gives a short summary. Call this "
+                    "when you need the full claim set or a specific horizon."
+                ),
+                handler=resolved_service.market_state,
+                summary="FullMemory MarketState inspect.",
+                http_route_path="/agent/api/market-state",
+                response_model_name="MarketStateMemoryResponse",
+            ),
+            TerraFinCapability(
+                name="working_memory",
+                category="portfolio_memory",
+                description=(
+                    "Read a short memory overview: last-close market claims, a holdings summary, "
+                    "the watchlist count, and an optional focus ticker's holding, why-note and research. "
+                    "Call it when the question needs the user's memory and you do not know which tool fits. Read-only."
+                ),
+                handler=resolved_service.working_memory,
+                summary="Short memory overview (read-only).",
+                http_route_path="/agent/api/working-memory",
+                response_model_name="WorkingMemoryResponse",
+            ),
+            TerraFinCapability(
+                name="holdings_snapshot",
+                category="portfolio_memory",
+                description=(
+                    "Inspect FullMemory Holdings: all active position facts "
+                    "(symbol, optional cost_basis / size_hint). "
+                    "Call when the user asks about their book, portfolio, cost, "
+                    "size, or what they own. working_memory is a short summary."
+                ),
+                handler=resolved_service.holdings_snapshot,
+                summary="FullMemory Holdings inspect.",
+                http_route_path="/agent/api/holdings-snapshot",
+                response_model_name="HoldingsSnapshotResponse",
+            ),
+            TerraFinCapability(
+                name="interests_snapshot",
+                category="portfolio_memory",
+                description=(
+                    "Inspect FullMemory Interests: why-notes plus the live watchlist. "
+                    "Watchlist is source of truth for membership. "
+                    "Use for list-scoped questions when working_memory only has a count. "
+                    "Do not invent a why-note if none was stored."
+                ),
+                handler=resolved_service.interests_snapshot,
+                summary="FullMemory Interests inspect (notes + watchlist).",
+                http_route_path="/agent/api/interests-snapshot",
+                response_model_name="InterestsSnapshotResponse",
+            ),
+            TerraFinCapability(
+                name="research_notes",
+                category="portfolio_memory",
+                description=(
+                    "Inspect FullMemory research notes: the newest `limit` active pointers "
+                    "(default 20, max 100) to past deep-research runs (title, tickers, "
+                    "as-of date, task id), newest first; `total` counts every active one. "
+                    "Pointers only, with no figures. read_tool_result(task_id=...) reads a report only in "
+                    "the session that ran it. Elsewhere fetch live data or run deep_research again."
+                ),
+                handler=resolved_service.research_notes,
+                summary="FullMemory research-note pointers inspect.",
+                http_route_path="/agent/api/research-notes",
+                response_model_name="ResearchNotesResponse",
+            ),
+            TerraFinCapability(
+                name="memory_get",
+                category="portfolio_memory",
+                description=(
+                    "Inspect memory for one symbol: holding record, interest why-note, "
+                    "research-note pointers, and whether it is on the watchlist."
+                ),
+                handler=resolved_service.memory_get,
+                focus_extractor=_focus_from_input_keys("symbol"),
+                summary="Per-symbol holdings / interests / research notes inspect.",
+                http_route_path="/agent/api/memory-get",
+                response_model_name="MemoryGetResponse",
+            ),
+            TerraFinCapability(
+                name="remember_holding",
+                category="portfolio_memory",
+                description=(
+                    "Persist a user-stated holding (symbol, optional "
+                    "cost_basis / size_hint). Chat capture records most volunteered "
+                    "buys and add-on fills and lists them under [CAPTURED THIS TURN] on that "
+                    "turn; when the user states a new holding that is neither listed "
+                    "there nor already held, call this before saying it is noted. Also call it "
+                    "when the user corrects a field. For an add-on buy of a name already held "
+                    "that is not listed there, pass add_on=true with the fill price in cost_basis: "
+                    "the fill is recorded and the first cost kept. added_fill null means nothing "
+                    "was written. For a held name, cost_basis without add_on replaces the recorded "
+                    "cost: use that only when the user corrects it. "
+                    "Pass clear_cost=true to erase a wrong cost. Do not write watchlist "
+                    "adds as holdings."
+                ),
+                handler=resolved_service.remember_holding,
+                focus_extractor=_focus_from_input_keys("symbol"),
+                side_effecting=True,
+                summary="Store a holding fact.",
+                http_route_path="/agent/api/remember-holding",
+                response_model_name="RememberHoldingResponse",
+            ),
+            TerraFinCapability(
+                name="close_holding",
+                category="portfolio_memory",
+                description=(
+                    "Close a user-stated holding (sold / no longer owned). "
+                    "Chat capture records most full sales and lists them under [CAPTURED THIS TURN] "
+                    "on that turn; when the user says they sold all of a held name that is not "
+                    "listed there, call this before saying it is noted. A partial sell or trim "
+                    "changes nothing. Also call it when the "
+                    "user corrects a capture. Pass forget=true when the user retracts a "
+                    "holding they never had or asks to forget it: the row then leaves the "
+                    "overview and every snapshot. Not a GDPR erase."
+                ),
+                handler=resolved_service.close_holding,
+                focus_extractor=_focus_from_input_keys("symbol"),
+                side_effecting=True,
+                summary="Close a holding fact.",
+                http_route_path="/agent/api/close-holding",
+                response_model_name="CloseHoldingResponse",
+            ),
+            TerraFinCapability(
+                name="remember_interest",
+                category="portfolio_memory",
+                description=(
+                    "Persist why the user watches a symbol (e.g. 'AI capex proxy'), replacing "
+                    "its earlier why-note. Chat capture never writes why-notes, so call this "
+                    "when the user says why they watch or follow a name, even in passing. "
+                    "The symbol must be on the watchlist, which remains the source of truth "
+                    "for membership. If it is not, nothing is saved: tell the user the name must "
+                    "be on the watchlist first."
+                ),
+                handler=resolved_service.remember_interest,
+                focus_extractor=_focus_from_input_keys("symbol"),
+                side_effecting=True,
+                summary="Store an interest why-note.",
+                http_route_path="/agent/api/remember-interest",
+                response_model_name="RememberInterestResponse",
+            ),
+            TerraFinCapability(
+                name="forget_interest",
+                category="portfolio_memory",
+                description=(
+                    "Forget a symbol's why-note when the user says the reason no longer "
+                    "holds or asks to forget it. The note leaves the overview and every "
+                    "snapshot. It does not change the watchlist."
+                ),
+                handler=resolved_service.forget_interest,
+                focus_extractor=_focus_from_input_keys("symbol"),
+                side_effecting=True,
+                summary="Forget an interest why-note.",
+                http_route_path="/agent/api/forget-interest",
+                response_model_name="ForgetInterestResponse",
+            ),
+            TerraFinCapability(
+                name="retire_market_claim",
+                category="portfolio_memory",
+                description=(
+                    "Retire a stored MarketState claim (horizon, key as market_state lists them) "
+                    "when the user says it is wrong or out of date. Nothing replaces it: a new "
+                    "claim comes only from the newsletter. Claims past their expiry age retire "
+                    "on their own."
+                ),
+                handler=resolved_service.retire_market_claim,
+                side_effecting=True,
+                summary="Retire a MarketState claim.",
+                http_route_path="/agent/api/retire-market-claim",
+                response_model_name="RetireMarketClaimResponse",
+            ),
+            TerraFinCapability(
+                name="put_market_state",
+                category="portfolio_memory",
+                description=(
+                    "Write or supersede a semantic MarketState claim "
+                    "(horizon=structural|theme|tactical, key, claim). "
+                    "Do not store live prices, yields, Fear & Greed scores, or other live data — "
+                    "re-fetch those with tools. Writes source 'manual' only."
+                ),
+                handler=resolved_service.put_market_state,
+                side_effecting=True,
+                summary="Write a MarketState claim.",
+                http_route_path="/agent/api/put-market-state",
+                response_model_name="PutMarketStateResponse",
             ),
             TerraFinCapability(
                 name="open_chart",

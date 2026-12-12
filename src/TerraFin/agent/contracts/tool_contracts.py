@@ -473,6 +473,117 @@ HOSTED_TOOL_CONTRACTS: dict[str, dict[str, Any]] = {
         "input_schema": _object_schema(properties={}, required=[]),
         "response_model": "WatchlistResponse",
     },
+    "market_state": {
+        "input_schema": _object_schema(
+            properties={
+                "horizon": {
+                    "type": "string",
+                    "enum": ["structural", "theme", "tactical"],
+                    "description": "Optional MarketState horizon filter.",
+                },
+            },
+            required=[],
+        ),
+        "response_model": "MarketStateMemoryResponse",
+    },
+    "working_memory": {
+        "input_schema": _object_schema(
+            properties={"focus": {"type": "string", "description": "Optional focus ticker."}},
+            required=[],
+        ),
+        "response_model": "WorkingMemoryResponse",
+    },
+    "holdings_snapshot": {
+        "input_schema": _object_schema(properties={}, required=[]),
+        "response_model": "HoldingsSnapshotResponse",
+    },
+    "interests_snapshot": {
+        "input_schema": _object_schema(properties={}, required=[]),
+        "response_model": "InterestsSnapshotResponse",
+    },
+    "research_notes": {
+        "input_schema": _object_schema(
+            properties={
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
+            },
+            required=[],
+        ),
+        "response_model": "ResearchNotesResponse",
+    },
+    "memory_get": {
+        "input_schema": _object_schema(
+            properties={"symbol": {"type": "string", "minLength": 1}},
+            required=["symbol"],
+        ),
+        "response_model": "MemoryGetResponse",
+    },
+    "remember_holding": {
+        "input_schema": _object_schema(
+            properties={
+                "symbol": {"type": "string", "minLength": 1},
+                "cost_basis": {"anyOf": [{"type": "string"}, {"type": "number"}]},
+                "size_hint": {"type": "string"},
+                "clear_cost": {"type": "boolean"},
+                "add_on": {"type": "boolean"},
+            },
+            required=["symbol"],
+        ),
+        "response_model": "RememberHoldingResponse",
+    },
+    "close_holding": {
+        "input_schema": _object_schema(
+            properties={"symbol": {"type": "string", "minLength": 1}, "forget": {"type": "boolean"}},
+            required=["symbol"],
+        ),
+        "response_model": "CloseHoldingResponse",
+    },
+    "remember_interest": {
+        "input_schema": _object_schema(
+            properties={
+                "symbol": {"type": "string", "minLength": 1},
+                "why": {"type": "string"},
+            },
+            required=["symbol"],
+        ),
+        "response_model": "RememberInterestResponse",
+    },
+    "forget_interest": {
+        "input_schema": _object_schema(
+            properties={"symbol": {"type": "string", "minLength": 1}},
+            required=["symbol"],
+        ),
+        "response_model": "ForgetInterestResponse",
+    },
+    "retire_market_claim": {
+        "input_schema": _object_schema(
+            properties={
+                "horizon": {"type": "string", "enum": ["structural", "theme", "tactical"]},
+                "key": {"type": "string", "minLength": 1},
+            },
+            required=["horizon", "key"],
+        ),
+        "response_model": "RetireMarketClaimResponse",
+    },
+    "put_market_state": {
+        "input_schema": _object_schema(
+            properties={
+                "horizon": {
+                    "type": "string",
+                    "enum": ["structural", "theme", "tactical"],
+                },
+                "key": {"type": "string", "minLength": 1},
+                "claim": {"type": "string", "minLength": 1},
+                "as_of": {"type": "string"},
+                "source": {
+                    "type": "string",
+                    "enum": ["manual"],
+                    "default": "manual",
+                },
+            },
+            required=["horizon", "key", "claim"],
+        ),
+        "response_model": "PutMarketStateResponse",
+    },
     "deep_research": {
         "input_schema": _object_schema(
             properties={

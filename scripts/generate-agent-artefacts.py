@@ -45,6 +45,7 @@ CATALOG_SENTINELS = ("<!-- generated:capability-catalog:begin -->", "<!-- genera
 # Feature-flag modules: each names the capabilities it hides from the hosted
 # agent and the environment variable that turns them on.
 FLAG_MODULES = (
+    ("TerraFin.agent.memory.flag", "MEMORY_TOOL_NAMES", "MEMORY_ENABLED_ENV"),
     ("TerraFin.agent.deepresearch.flag", "DEEPRESEARCH_TOOL_NAMES", "DEEPRESEARCH_ENABLED_ENV"),
 )
 
@@ -142,9 +143,10 @@ def render_skill_capability_list(caps: list[dict[str, Any]]) -> str:
 
     Splits into two sub-lists by whether the capability has an HTTP route, so
     the docs can name the exceptions from the registry instead of asserting a
-    count that nothing keeps true.
+    count that nothing keeps true. Flag-gated routes are left out, as in the
+    route summary.
     """
-    stateless = [c for c in caps if c.get("http_route_path")]
+    stateless = [c for c in caps if c.get("http_route_path") and not c.get("flag_env")]
     hosted_only = [c for c in caps if not c.get("http_route_path")]
 
     lines: list[str] = []

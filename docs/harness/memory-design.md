@@ -15,9 +15,10 @@ reasons, the risks and the prior work.
 
 - Four compartments: **MarketState**, **Holdings**, **Interests** and
   **research pointers**.
-- An internal pipeline builds market claims from the newsletter,
-  [NexTick Daily](https://nextickdaily.com). The newsletter's own
-  text is never stored in memory.
+- Market claims come from the newsletter,
+  [NexTick Daily](https://nextickdaily.com). Each install reads the newest
+  issue from the public site. Only each focus block's title is stored, never
+  the text under it.
 - **Memory is read on demand.** The prompt carries only a fixed hint that
   memory exists. The model reads memory with tools when a question needs it,
   so an unrelated question pays only for the hint.
@@ -100,8 +101,8 @@ three rules from Recuris:
 
 The model can retire a market claim but never writes one. Here:
 
-- For the newsletter, the checked input is its structured data. Live-data
-  keys such as `fear_greed` are skipped.
+- For the newsletter, the checked input is the newest issue's focus blocks.
+  Live-data keys such as `fear_greed` are skipped.
 - One newsletter run replaces that source's claims, and any manual fix of them.
   Other manual rows stay unless they share a `(horizon, key)` with a new claim,
   which supersedes them.
@@ -109,15 +110,13 @@ The model can retire a market claim but never writes one. Here:
     - A retired row is marked `superseded` with no successor.
 - The `regime` claim describes current conditions, not a multi-year story,
   so it never fills the structural slot. The overview shows it on its own
-  `regime` line. If no structural claim exists, the structural line says none.
+  `regime` line. If a regime claim exists but no structural claim, the
+  structural line says none.
 - Each MarketState line carries its own `as_of`. The MARKET header says
   **last close, not this session**. The section has no single date, and a
   holding's date is never shown as the market date.
-- **Drivers**
-    - Drivers past the cap are named on one sidecar row, key `_cap_overflow`.
-    - A driver is `theme` only when its key starts with `SECTOR_`, `TECH_` or
-      `CLUSTER:`. Any other driver is `tactical`, so an FOMC day never reads
-      as a weeks-long theme.
+- Every focus block is `tactical`. A block title is that day's headline, so a
+  single FOMC day never reads as a weeks-long theme.
 
 As built: [Capture](memory.md#1-capture) and [Store](memory.md#2-store).
 

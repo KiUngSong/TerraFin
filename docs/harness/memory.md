@@ -50,7 +50,7 @@ flowchart TD
     cap <-->|"reads what is held,<br/>writes what the user says they hold, bought or sold"| store
     adapter <-->|"memory tool reads or writes,<br/>only when the model calls one"| store
     task["A deep research run finishes<br/>(background task, after_completion hook)"] -->|"research pointer"| store
-    news["Newsletter job, outside the loop<br/>(upsert_market_claims())"] -->|"market claims"| store
+    news["NexTick Daily site, read in the background<br/>(refresh_in_background())"] -->|"market claims"| store
 ```
 
 - Memory is one turn hook, `MemoryTurnHook`, on `TerraFinHostedAgentLoop`.
@@ -66,7 +66,7 @@ flowchart TD
 |---|---|---|
 | Chat capture | Holdings | `capture_holdings_from_utterance` in `agent/memory/service.py` |
 | Model tools | Holdings and reasons to watch; retires market claims | [Surfaces](#surfaces) |
-| Newsletter job | Market claims | `upsert_market_claims` in `agent/memory/writers.py` |
+| Newsletter | Market claims | `agent/memory/newsletter_feed.py`, through `upsert_market_claims` in `agent/memory/writers.py` |
 | `POST /agent/api/put-market-state` | One manual market claim, HTTP only | `agent/service/service.py` |
 | Deep research | Research pointers | [Deep research seams](#deep-research-seams) |
 
@@ -110,19 +110,33 @@ Expiry ([Store](#2-store)) and the drawer's reset only remove.
 
 **Model tools.** The model can set, add to and close holdings, and set or
 forget a watched symbol's why. It can retire a market claim the user says is
-wrong, but never write one. Market claims come from the newsletter,
-[NexTick Daily](https://nextickdaily.com), and the manual HTTP route.
+wrong, but never write one. Market claims come from the
+[NexTick Daily](https://nextickdaily.com) newsletter and the manual HTTP
+route.
 
-**Newsletter writer.** The newsletter pipeline passes one regime line, the
-ranked market drivers and one `_cap_overflow` row naming the drivers left out.
+**Newsletter.** While memory is on, a turn starts a background read of the
+site at most every 6 hours per process, so no turn waits on it. The read takes
+the newest issue in `manifest.json` and parses the "Today's Focus" blocks of
+its English page, `/en/<date>/`, with no model call. Each block becomes one
+`tactical` claim:
+
+- The claim is the block's title. The text under it is not stored, and a
+  title with a number is skipped as the day's print.
+- The key is the title. The manifest's `focus_blocks` are the issue's plan,
+  not the blocks that shipped, so their keys are not used.
+- A title is that day's headline, so none is a `theme`.
+
 In one transaction the writer upserts each claim and supersedes this source's
-claims missing from the batch. A batch with no valid claim retires nothing.
+claims missing from the batch. A batch with no valid claim retires nothing. An
+issue no newer than every newsletter claim already stored is skipped, so a
+reread never undoes a manual fix or a retirement. A failed read keeps the
+stored claims.
 
 **Two market writers share keys.** The newsletter and the manual route write
 the same `(horizon, key)` space:
 
-- Any write replaces the active row for its `(horizon, key)`. A newsletter
-  resend overwrites a manual fix.
+- Any write replaces the active row for its `(horizon, key)`. A newer
+  newsletter issue overwrites a manual fix.
 - A manual fix keeps the replaced row's rank, so it keeps its overview slot.
 - When the newsletter drops a key, it retires its own row and any manual fix
   of it, however many times the fix was fixed.
@@ -207,8 +221,8 @@ Deep research's side: [Deep research](deep-research.md).
 - **A finished run leaves a pointer** (`MemoryTurnHook.after_completion`) when
   it ends `ok` or `partial` with a report and both flags are on.
     - It holds the focus ticker, the title with every number removed, and a
-      hash of the question.
-    - One pointer per question stays active. A pointer older than 90 days
+      hash of the question and the focus ticker.
+    - One pointer per question and focus ticker stays active. A pointer older than 90 days
       retires.
     - A run that finished before the last reset leaves none.
 - **Where it shows:** the overview shows the focus ticker's pointers while deep
@@ -263,6 +277,7 @@ something shows a row such as "Saved NVDA holding".
 |---|---|---|
 | `TERRAFIN_AGENT_MEMORY_ENABLED` | Off by default. `1`, `true`, `yes` or `on` turns memory on (`agent/memory/flag.py`) | Yes |
 | `TERRAFIN_AGENT_DEEPRESEARCH_ENABLED` | On by default. The deep research pointer also needs it on | Yes |
+| `TERRAFIN_MEMORY_NEWSLETTER_URL` | The newsletter site. Unset: `https://nextickdaily.com`. `off`, `0` or empty: no read | No |
 | `TERRAFIN_AGENT_MEMORY_DB_PATH` | The SQLite file | No |
 | `TERRAFIN_AGENT_SESSION_DB_PATH` | Without the variable above, memory sits next to this file | No |
 | `TERRAFIN_STATE_DIR` | Without either variable above, memory sits in this directory | No |

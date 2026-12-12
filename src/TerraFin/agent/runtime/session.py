@@ -7,6 +7,16 @@ from uuid import uuid4
 from .artifacts import TerraFinArtifact, TerraFinCapabilityCall, _dedupe, _utc_now
 
 
+def focus_ticker(capability_calls: Iterable[TerraFinCapabilityCall]) -> str | None:
+    """The latest `ticker` or `symbol` input among the calls, stripped."""
+    for call in reversed(list(capability_calls)):
+        for key in ("ticker", "symbol"):
+            value = call.inputs.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class TerraFinAgentSessionSnapshot:
     session_id: str

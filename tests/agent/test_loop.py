@@ -2,6 +2,7 @@ import json
 import threading
 import time
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from fakes import BaseFakeService as _FakeService
@@ -1753,10 +1754,9 @@ def _hooked_loop(*hooks) -> TerraFinHostedAgentLoop:
 
 
 def _queue_completion(loop, session_id) -> None:
-    loop.runtime.session_store.append_pending_completion(
-        session_id,
-        marker={"taskId": "t1", "capabilityName": "deep_research", "result": {"title": "AAPL deep dive"}},
-    )
+    """The runtime's own completion step: it runs the hooks, then queues delivery."""
+    task = SimpleNamespace(task_id="t1", origin_tool_call_id=None, capability_name="deep_research", input_payload={})
+    loop.runtime._record_pending_completion(session_id, task=task, result={"title": "AAPL deep dive"})
 
 
 def test_turn_hooks_fire_in_lifecycle_order() -> None:

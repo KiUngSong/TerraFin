@@ -1238,3 +1238,166 @@ def test_a_reply_cut_at_the_output_limit_ends_as_length_on_its_last_part(monkeyp
     assert ["turnEnding" in reply for reply in replies] == [False, False, True]
     assert replies[-1]["turnEnding"] == "length"
     assert replies[-1]["turnTokenUsage"]["input"] == 3000
+
+
+class _AnswerModel:
+    def describe_runtime_status(self, **kwargs):
+        _ = kwargs
+        return {"configured": True}
+
+    def complete(self, *, messages, tools, options=None, **kwargs):
+        _ = messages, tools, options, kwargs
+        return TerraFinModelTurn(assistant_message=TerraFinConversationMessage(role="assistant", content="Noted."))
+
+
+def test_session_messages_name_the_memory_a_turn_captured(
+    monkeypatch, lock_sandbox: str, tmp_path
+) -> None:
+    from TerraFin.agent.memory import (
+        MEMORY_ENABLED_ENV,
+        AgentMemoryService,
+        MemoryStore,
+        reset_agent_memory_service_for_tests,
+    )
+
+    monkeypatch.setenv(MEMORY_ENABLED_ENV, "1")
+    aapl = '{"facts": [{"symbol": "AAPL", "action": "remember", "cost_basis": "150", "size_hint": null}]}'
+    reset_agent_memory_service_for_tests(
+        AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"), capture_model=lambda prompt: aapl)
+    )
+    service = BaseFakeService()
+    registry = build_default_capability_registry(service, chart_opener=fake_chart_opener)
+    runtime = TerraFinHostedAgentRuntime(service=service, capability_registry=registry)
+    client = _client(monkeypatch, hosted_loop=TerraFinHostedAgentLoop(runtime=runtime, model_client=_AnswerModel()))
+    client.post(
+        "/agent/api/runtime/sessions",
+        json={"agentName": DEFAULT_HOSTED_AGENT_NAME, "sessionId": "hosted:memory"},
+    )
+    sent = client.post("/agent/api/runtime/sessions/hosted:memory/messages", json={"content": "I own AAPL at 150"})
+    assert sent.status_code == 200
+    messages = client.get("/agent/api/runtime/sessions/hosted:memory").json()["messages"]
+
+    user = next(message for message in messages if message["role"] == "user")
+    reply = next(message for message in messages if message["role"] == "assistant")
+    assert user["metadata"]["capturedMemory"] == [{"kind": "holding", "symbol": "AAPL", "action": "recorded"}]
+    assert "pinnedMemoryRefs" not in reply["metadata"]
+
+
+def test_research_notes_route_is_503_when_off_and_lists_the_newest_active_notes_when_on(monkeypatch, tmp_path) -> None:
+    from TerraFin.agent.memory import (
+        MEMORY_ENABLED_ENV,
+        AgentMemoryService,
+        MemoryStore,
+        reset_agent_memory_service_for_tests,
+    )
+    from TerraFin.agent.memory.contracts import ResearchNote
+
+    client = _client(monkeypatch)
+    monkeypatch.setenv(MEMORY_ENABLED_ENV, "0")
+    off = client.get("/agent/api/research-notes")
+    assert off.status_code == 503
+    assert off.json()["error"]["code"] == "agent_memory_disabled"
+
+    monkeypatch.setenv(MEMORY_ENABLED_ENV, "1")
+    store = MemoryStore(tmp_path / "mem.sqlite3")
+    store.put_research_note(ResearchNote(task_id="task-old", question_hash="q1", title="AAPL margins"))
+    store.put_research_note(ResearchNote(task_id="task-new", question_hash="q1", title="AAPL margins again"))
+    store.put_research_note(
+        ResearchNote(task_id="task-nvda", question_hash="q2", title="NVDA supply", tickers=["NVDA"])
+    )
+    reset_agent_memory_service_for_tests(AgentMemoryService(store))
+    on = client.get("/agent/api/research-notes")
+    newest = client.get("/agent/api/research-notes", params={"limit": 1})
+    too_many = client.get("/agent/api/research-notes", params={"limit": 101})
+
+    assert on.status_code == 200
+    body = on.json()
+    assert [note["task_id"] for note in body["research_notes"]] == ["task-nvda", "task-new"]
+    assert (body["count"], body["total"]) == (2, 2)
+    assert newest.status_code == 200
+    assert [note["task_id"] for note in newest.json()["research_notes"]] == ["task-nvda"]
+    assert (newest.json()["count"], newest.json()["total"]) == (1, 2)
+    assert too_many.status_code == 422
+
+
+def test_reset_memory_takes_only_a_confirmed_json_post_and_stays_out_of_the_schema(monkeypatch, tmp_path) -> None:
+    from TerraFin.agent.memory import (
+        MEMORY_ENABLED_ENV,
+        AgentMemoryService,
+        MemoryStore,
+        reset_agent_memory_service_for_tests,
+    )
+
+    client = _client(monkeypatch)
+    monkeypatch.setenv(MEMORY_ENABLED_ENV, "1")
+    memory = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
+    memory.remember_holding(symbol="AAPL", cost_basis=150, mirror=False)
+    reset_agent_memory_service_for_tests(memory)
+
+    form = client.post("/agent/api/reset-memory", data={"confirm": "true"})
+    text = client.post("/agent/api/reset-memory", content='{"confirm": true}', headers={"Content-Type": "text/plain"})
+    unconfirmed = client.post("/agent/api/reset-memory", json={"confirm": False})
+    held_after_refusals = [h.symbol for h in memory.store.list_holdings(status="active")]
+    done = client.post("/agent/api/reset-memory", json={"confirm": True})
+
+    assert (form.status_code, text.status_code, unconfirmed.status_code) == (422, 422, 422)
+    assert held_after_refusals == ["AAPL"]
+    assert done.status_code == 200 and done.json()["forgotten"] == 1
+    assert memory.store.list_holdings(status="active") == []
+    assert "/agent/api/reset-memory" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_memory_writer_refuses_a_body_without_a_json_content_type(monkeypatch, tmp_path) -> None:
+    from TerraFin.agent.memory import (
+        MEMORY_ENABLED_ENV,
+        AgentMemoryService,
+        MemoryStore,
+        reset_agent_memory_service_for_tests,
+    )
+
+    client = _client(monkeypatch)
+    monkeypatch.setenv(MEMORY_ENABLED_ENV, "1")
+    memory = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
+    reset_agent_memory_service_for_tests(memory)
+
+    untyped = client.post("/agent/api/remember-holding", content='{"symbol": "EVIL"}')
+    text = client.post("/agent/api/remember-holding", content='{"symbol": "EVIL"}', headers={"Content-Type": "text/plain"})
+    held_after_refusals = memory.store.list_holdings(status="active")
+    done = client.post("/agent/api/remember-holding", json={"symbol": "NVDA"})
+
+    assert untyped.status_code >= 400 and text.status_code >= 400
+    assert held_after_refusals == []
+    assert done.status_code == 200 and done.json()["holding"]["symbol"] == "NVDA"
+
+
+def test_reset_memory_waits_for_a_running_turn_or_task(monkeypatch, tmp_path) -> None:
+    from TerraFin.agent.memory import (
+        MEMORY_ENABLED_ENV,
+        AgentMemoryService,
+        MemoryStore,
+        reset_agent_memory_service_for_tests,
+    )
+    from TerraFin.interface.agent import data_routes
+
+    client = _client(monkeypatch)
+    memory = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
+    memory.remember_holding(symbol="AAPL", cost_basis=150, mirror=False)
+    reset_agent_memory_service_for_tests(memory)
+
+    monkeypatch.setitem(data_routes._IN_FLIGHT_HANDLES, "session-busy", None)
+    monkeypatch.setenv(MEMORY_ENABLED_ENV, "0")
+    off_while_busy = client.post("/agent/api/reset-memory", json={"confirm": True})
+    monkeypatch.setenv(MEMORY_ENABLED_ENV, "1")
+    turn_running = client.post("/agent/api/reset-memory", json={"confirm": True})
+    data_routes._IN_FLIGHT_HANDLES.pop("session-busy")
+    monkeypatch.setattr(data_routes, "hosted_tasks_running", lambda: True)
+    task_running = client.post("/agent/api/reset-memory", json={"confirm": True})
+    held_while_busy = [h.symbol for h in memory.store.list_holdings(status="active")]
+    monkeypatch.setattr(data_routes, "hosted_tasks_running", lambda: False)
+    idle = client.post("/agent/api/reset-memory", json={"confirm": True})
+
+    assert off_while_busy.status_code == 503 and off_while_busy.json()["error"]["code"] == "agent_memory_disabled"
+    assert turn_running.status_code == 409 and task_running.status_code == 409
+    assert turn_running.json()["error"]["code"] == task_running.json()["error"]["code"] == "agent_memory_reset_busy"
+    assert held_while_busy == ["AAPL"]
+    assert idle.status_code == 200 and idle.json()["forgotten"] == 1

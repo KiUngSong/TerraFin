@@ -69,12 +69,12 @@ class TerraFinTaskContext:
         store: "HostedSessionStore",
         call: Callable[..., dict[str, Any]],
         turn_runner: Callable[[], Callable[..., Any] | None],
-        focus_items: tuple[str, ...] = (),
+        focus_ticker: str | None = None,
     ) -> None:
         self.task_id = task_id
         self.session_id = session_id
-        # The session's focus when the task started.
-        self.focus_items = focus_items
+        # The session's focus ticker when the task started.
+        self.focus_ticker = focus_ticker
         self._heartbeat = heartbeat
         self._cancel_event = cancel_event
         self._store = store

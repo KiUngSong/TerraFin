@@ -1,6 +1,6 @@
 from threading import Lock
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Body, Header, HTTPException, Query
 
 from TerraFin.agent.contracts.conversation import (
     is_internal_only_message,
@@ -9,6 +9,7 @@ from TerraFin.agent.contracts.conversation import (
 )
 from TerraFin.agent.contracts.conversation_state import RUNTIME_MODEL_METADATA_KEY
 from TerraFin.agent.contracts.definitions import is_internal_agent_definition
+from TerraFin.agent.memory import AgentMemoryDisabledError, agent_memory_enabled
 from TerraFin.agent.models import (
     CalendarResponse,
     CompanyInfoResponse,
@@ -64,7 +65,7 @@ from TerraFin.agent.runtime.hosted import (
 )
 from TerraFin.agent.runtime.loop import TerraFinConversationMessage, TerraFinHostedRunResult
 from TerraFin.agent.service import TerraFinAgentService
-from TerraFin.agent.service.hosted import get_hosted_agent_loop
+from TerraFin.agent.service.hosted import get_hosted_agent_loop, hosted_tasks_running
 from TerraFin.agent.storage.session_store import (
     TerraFinHostedApprovalRequest,
     TerraFinHostedPermissionEvent,
@@ -643,6 +644,13 @@ def _raise_http_error(exc: Exception) -> None:
         raise exc
     if isinstance(exc, HTTPException):
         raise exc
+    if isinstance(exc, AgentMemoryDisabledError):
+        raise AppRuntimeError(
+            str(exc),
+            code="agent_memory_disabled",
+            status_code=503,
+            details={"feature": "agent_memory"},
+        ) from exc
     if isinstance(exc, DeepResearchDisabledError):
         raise AppRuntimeError(
             str(exc),
@@ -1344,6 +1352,160 @@ def create_agent_data_router() -> APIRouter:
     def api_agent_watchlist() -> dict:
         try:
             return service.watchlist()
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/market-state")
+    def api_agent_market_state(horizon: str | None = Query(default=None)) -> dict:
+        try:
+            return service.market_state(horizon=horizon)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/working-memory")
+    def api_agent_working_memory(focus: str | None = Query(default=None)) -> dict:
+        try:
+            return service.working_memory(focus=focus)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/holdings-snapshot")
+    def api_agent_holdings_snapshot() -> dict:
+        try:
+            return service.holdings_snapshot()
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/interests-snapshot")
+    def api_agent_interests_snapshot() -> dict:
+        try:
+            return service.interests_snapshot()
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/research-notes")
+    def api_agent_research_notes(limit: int = Query(default=20, ge=1, le=100)) -> dict:
+        try:
+            return service.research_notes(limit=limit)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/memory-get")
+    def api_agent_memory_get(symbol: str = Query(..., min_length=1)) -> dict:
+        try:
+            return service.memory_get(symbol)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    # Memory writers take only application/json: a cross-site JSON post needs a CORS preflight, never granted here.
+    @router.post(f"{AGENT_API_PREFIX}/remember-holding")
+    def api_agent_remember_holding(
+        symbol: str = Body(..., min_length=1, embed=True),
+        cost_basis: str | float | int | None = Body(default=None, embed=True),
+        size_hint: str | None = Body(default=None, embed=True),
+        clear_cost: bool = Body(default=False, embed=True),
+        add_on: bool = Body(default=False, embed=True),
+        content_type: str = Header(default=""),
+    ) -> dict:
+        try:
+            if content_type.split(";")[0].strip().lower() != "application/json":
+                raise ValueError("memory writes take an application/json body")
+            return service.remember_holding(
+                symbol, cost_basis=cost_basis, size_hint=size_hint, clear_cost=clear_cost, add_on=add_on
+            )
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.post(f"{AGENT_API_PREFIX}/close-holding")
+    def api_agent_close_holding(
+        symbol: str = Body(..., min_length=1, embed=True),
+        forget: bool = Body(default=False, embed=True),
+        content_type: str = Header(default=""),
+    ) -> dict:
+        try:
+            if content_type.split(";")[0].strip().lower() != "application/json":
+                raise ValueError("memory writes take an application/json body")
+            return service.close_holding(symbol, forget=forget)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    # The Memory drawer's reset: no capability and out of the schema, so no tool, skill or schema reader finds it.
+    @router.post(f"{AGENT_API_PREFIX}/reset-memory", include_in_schema=False)
+    def api_agent_reset_memory(
+        confirm: bool = Body(..., embed=True),
+        content_type: str = Header(default=""),
+    ) -> dict:
+        try:
+            if content_type.split(";")[0].strip().lower() != "application/json":
+                raise ValueError("reset-memory takes an application/json body")
+            if not confirm:
+                raise ValueError("confirm must be true")
+            if not agent_memory_enabled():
+                raise AgentMemoryDisabledError()
+            # A running turn or task could write memory right after the reset, so the reset is refused while they run.
+            with _IN_FLIGHT_LOCK:
+                turn_running = bool(_IN_FLIGHT_HANDLES)
+            if turn_running or hosted_tasks_running():
+                raise AppRuntimeError(
+                    "A reply or a background task, including one still being cancelled, is running. Reset memory after it finishes.",
+                    code="agent_memory_reset_busy",
+                    status_code=409,
+                )
+            return service.reset_memory()
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.post(f"{AGENT_API_PREFIX}/remember-interest")
+    def api_agent_remember_interest(
+        symbol: str = Body(..., min_length=1, embed=True),
+        why: str | None = Body(default=None, embed=True),
+        content_type: str = Header(default=""),
+    ) -> dict:
+        try:
+            if content_type.split(";")[0].strip().lower() != "application/json":
+                raise ValueError("memory writes take an application/json body")
+            return service.remember_interest(symbol, why=why)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.post(f"{AGENT_API_PREFIX}/forget-interest")
+    def api_agent_forget_interest(
+        symbol: str = Body(..., min_length=1, embed=True),
+        content_type: str = Header(default=""),
+    ) -> dict:
+        try:
+            if content_type.split(";")[0].strip().lower() != "application/json":
+                raise ValueError("memory writes take an application/json body")
+            return service.forget_interest(symbol)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.post(f"{AGENT_API_PREFIX}/retire-market-claim")
+    def api_agent_retire_market_claim(
+        horizon: str = Body(..., min_length=1, embed=True),
+        key: str = Body(..., min_length=1, embed=True),
+        content_type: str = Header(default=""),
+    ) -> dict:
+        try:
+            if content_type.split(";")[0].strip().lower() != "application/json":
+                raise ValueError("memory writes take an application/json body")
+            return service.retire_market_claim(horizon, key)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.post(f"{AGENT_API_PREFIX}/put-market-state")
+    def api_agent_put_market_state(
+        horizon: str = Body(..., min_length=1, embed=True),
+        key: str = Body(..., min_length=1, embed=True),
+        claim: str = Body(..., min_length=1, embed=True),
+        as_of: str | None = Body(default=None, embed=True),
+        source: str = Body(default="manual", embed=True),
+        content_type: str = Header(default=""),
+    ) -> dict:
+        try:
+            if content_type.split(";")[0].strip().lower() != "application/json":
+                raise ValueError("memory writes take an application/json body")
+            return service.put_market_state(horizon, key, claim, as_of=as_of, source=source)
         except Exception as exc:
             _raise_http_error(exc)
 

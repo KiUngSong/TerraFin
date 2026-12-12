@@ -11,6 +11,7 @@ from ..contracts.tool_contracts import (
     get_hosted_tool_contract,
     validate_tool_arguments,
 )
+from ..memory.flag import MEMORY_TOOL_NAMES, agent_memory_enabled
 from ..runtime.capability import TerraFinCapability
 from ..runtime.context_budget import READ_TOOL_RESULT_TOOL_NAME
 from ..runtime.errors import TerraFinAgentApprovalRequiredError
@@ -269,6 +270,11 @@ class TerraFinHostedToolAdapter:
             if not definition.allows(capability.name):
                 continue
             if capability.name == "open_chart" and not definition.chart_access:
+                continue
+            if capability.name in MEMORY_TOOL_NAMES and not agent_memory_enabled():
+                continue
+            # MarketState is written by the newsletter job and manual HTTP only; the model reads it.
+            if capability.name == "put_market_state":
                 continue
             if capability.name in _deepresearch_tool_names() and not _deepresearch_enabled():
                 continue
@@ -797,6 +803,29 @@ class TerraFinHostedToolAdapter:
                     "Use `market_snapshot`, `market_data`, `risk_profile`, or `valuation` for equity-index questions. "
                     "Reserve `macro_focus` for macro instruments like VIX, DXY, Fear & Greed, Treasury-10Y, "
                     "Federal Funds Effective Rate, M2, or SOMA."
+                ),
+            )
+
+        # A memory write the service refuses (not held, not on the watchlist, a bad field) is the model's to handle.
+        if tool.name in MEMORY_TOOL_NAMES and tool.side_effecting and isinstance(error, ValueError):
+            return _ToolErrorDisposition(
+                code="memory_write_refused",
+                message=message,
+                retryable=False,
+                expose_to_user=False,
+                model_hint="Nothing was saved. Fix the call if the message says how, otherwise tell the user why: " + message,
+            )
+
+        # The 13F lookup takes only a tracked filer's exact name; the error lists them.
+        if tool.name == "portfolio" and "unknown guru:" in lowered:
+            return _ToolErrorDisposition(
+                code="tool_input_resolution_error",
+                message="The guru name is not a tracked 13F filer. Retry with one of the names in the error detail.",
+                retryable=True,
+                expose_to_user=False,
+                model_hint=(
+                    "Retry `portfolio` only with one name from the list below, verbatim (e.g. 'Warren Buffett'). "
+                    "`portfolio` does not hold the user's own holdings. Full error:\n" + message
                 ),
             )
 

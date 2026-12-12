@@ -96,6 +96,12 @@ def get_hosted_agent_loop(*, claim_foreign_tasks: bool = True) -> TerraFinHosted
         return _sync_hosted_agent_loop_defaults(_HOSTED_AGENT_LOOP)
 
 
+def hosted_tasks_running() -> bool:
+    """Whether this process's hosted loop, if built, is running a background task. Never builds the loop."""
+    loop = _HOSTED_AGENT_LOOP
+    return loop is not None and loop.runtime.has_running_tasks()
+
+
 def reset_hosted_agent_loop() -> None:
     global _HOSTED_AGENT_LOOP
     with _HOSTED_AGENT_LOOP_LOCK:

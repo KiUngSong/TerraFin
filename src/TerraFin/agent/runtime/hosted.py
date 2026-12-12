@@ -6,6 +6,7 @@ enforcement, and human-in-the-loop approvals.
 
 import hashlib
 import json
+import logging
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -47,9 +48,12 @@ from .errors import (
     TerraFinAgentPolicyError,
     TerraFinAgentSessionConflictError,
 )
-from .session import TerraFinAgentSession
+from .session import TerraFinAgentSession, focus_ticker
 from .tasks import TerraFinTaskContext, TerraFinTaskRecord, TerraFinTaskRegistry, task_restart_limit_reached
 from .transcript_normalizer import COMPLETION_REPORT_METADATA_KEY
+
+
+_logger = logging.getLogger(__name__)
 
 
 def _utc_now() -> datetime:
@@ -138,6 +142,8 @@ class TerraFinHostedAgentRuntime:
         # Bound by the hosted loop after it is built; the loop needs this
         # runtime first, so the runner cannot be a constructor argument.
         self._turn_runner: Callable[..., Any] | None = None
+        # Bound by the hosted loop: runs its hooks' `after_completion` the moment a task finishes.
+        self._completion_listener: Callable[[str, Mapping[str, Any]], None] | None = None
         self._dispatcher_stop = Event()
         self._dispatcher_thread = Thread(
             target=self._dispatch_loop,
@@ -149,6 +155,10 @@ class TerraFinHostedAgentRuntime:
     def bind_turn_runner(self, runner: Callable[..., Any]) -> None:
         """Sets the model-turn callable each task context exposes as `model_turn`."""
         self._turn_runner = runner
+
+    def bind_completion_listener(self, listener: Callable[[str, Mapping[str, Any]], None]) -> None:
+        """Sets the callable that receives each finished task's completion marker."""
+        self._completion_listener = listener
 
     def shutdown(self) -> None:
         self._dispatcher_stop.set()
@@ -987,7 +997,7 @@ class TerraFinHostedAgentRuntime:
             store=self.session_store,
             call=scratch.call,
             turn_runner=lambda: self._turn_runner,
-            focus_items=tuple(record.context.session.focus_items),
+            focus_ticker=focus_ticker(record.context.session.capability_calls),
         )
         try:
             result = scratch.registry.invoke(
@@ -1047,6 +1057,11 @@ class TerraFinHostedAgentRuntime:
             "result": None if result is None else dict(result),
             "completedAt": _utc_now().isoformat(),
         }
+        if self._completion_listener is not None:
+            try:
+                self._completion_listener(session_id, marker)
+            except Exception:
+                _logger.exception("Completion listener failed for task %s.", task.task_id)
         try:
             self.session_store.append_pending_completion(session_id, marker=marker)
         except KeyError:
@@ -1316,6 +1331,10 @@ class TerraFinHostedAgentRuntime:
 
     def _active_task_count(self) -> int:
         return len(self._live_task_handles())
+
+    def has_running_tasks(self) -> bool:
+        """Whether this runtime is running any background task now."""
+        return self._active_task_count() > 0
 
     def _live_task_handles(self) -> list[_AsyncTaskHandle]:
         with self._task_lock:

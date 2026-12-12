@@ -4,6 +4,13 @@ from typing import Any, Iterable
 
 from fastapi import HTTPException
 
+from TerraFin.agent.memory import (
+    AgentMemoryDisabledError,
+    AgentMemoryService,
+    agent_memory_enabled,
+    get_agent_memory_service,
+)
+from TerraFin.agent.memory.contracts import MARKET_HORIZONS, watchlist_symbols
 from TerraFin.analytics.analysis.fundamental.dcf import (
     build_stock_dcf_payload,
     build_stock_reverse_dcf_payload,
@@ -1214,3 +1221,252 @@ class TerraFinAgentService:
                 frame=None,
             ),
         }
+
+    def _memory(self) -> AgentMemoryService:
+        if not agent_memory_enabled():
+            raise AgentMemoryDisabledError()
+        return get_agent_memory_service()
+
+    def market_state(self, horizon: str | None = None) -> dict[str, Any]:
+        """FullMemory inspect: active MarketState claims (optional horizon filter)."""
+        payload = self._memory().market_state(horizon=horizon)
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-market-state",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def working_memory(self, focus: str | None = None) -> dict[str, Any]:
+        """The memory overview the `working_memory` tool returns, for an optional focus ticker."""
+        memory = self._memory()
+        # A failed watchlist read projects with no symbols.
+        try:
+            snapshot = get_watchlist_service().get_watchlist_snapshot() or []
+        except Exception:
+            _logger.warning("Watchlist read failed; projecting memory without it.", exc_info=True)
+            snapshot = []
+        symbols = watchlist_symbols(snapshot)
+        focus_ticker = str(focus or "").strip().upper() or None
+        return {
+            "text": memory.working_memory_text(focus_ticker=focus_ticker, watchlist_symbols=symbols),
+            "focus": focus_ticker,
+            "processing": _full_processing(
+                requested_depth="full",
+                source_version="agent-memory-working-memory",
+                view=None,
+                frame=None,
+            ),
+        }
+
+    def holdings_snapshot(self) -> dict[str, Any]:
+        """FullMemory inspect: all active holdings."""
+        payload = self._memory().holdings_snapshot()
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-holdings",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def interests_snapshot(self) -> dict[str, Any]:
+        """FullMemory inspect: interest notes + live watchlist."""
+        memory = self._memory()
+        # A failed watchlist read still returns the notes, with an empty watchlist and a warning.
+        warnings: list[str] = []
+        try:
+            snapshot = get_watchlist_service().get_watchlist_snapshot() or []
+        except Exception as exc:
+            snapshot = []
+            warnings.append(
+                f"Watchlist could not be read ({type(exc).__name__}: {exc}), so it is shown empty; retry later."
+            )
+        payload = memory.interests_snapshot(watchlist_items=list(snapshot))
+        payload["warnings"] = warnings
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-interests",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def research_notes(self, *, limit: int = 20) -> dict[str, Any]:
+        """FullMemory inspect: the newest `limit` active research-run pointers, newest first."""
+        notes = self._memory().research_notes()
+        return {
+            "research_notes": [note.to_dict() for note in notes[:limit]],
+            "count": min(len(notes), limit),
+            "total": len(notes),
+            "processing": _full_processing(
+                requested_depth="full",
+                source_version="agent-memory-research-notes",
+                view=None,
+                frame=None,
+            ),
+        }
+
+    def memory_get(self, symbol: str) -> dict[str, Any]:
+        """FullMemory inspect: holding, interest note and research notes for one symbol."""
+        if not str(symbol or "").strip():
+            raise ValueError("symbol is required")
+        payload = self._memory().memory_get(symbol)
+        # A failed watchlist read still returns the memory, with on_watchlist unknown and a warning.
+        warnings: list[str] = []
+        try:
+            watchlist = get_watchlist_service().get_watchlist_snapshot() or []
+        except Exception as exc:
+            watchlist = None
+            warnings.append(
+                f"Watchlist could not be read ({type(exc).__name__}: {exc}), so on_watchlist is unknown; retry later."
+            )
+        if watchlist is None:
+            payload["on_watchlist"] = None
+        else:
+            symbols = {symbol.upper() for symbol in watchlist_symbols(watchlist)}
+            payload["on_watchlist"] = payload.get("symbol") in symbols
+        payload["warnings"] = warnings
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-get",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def remember_holding(
+        self,
+        symbol: str,
+        cost_basis: str | float | int | None = None,
+        size_hint: str | None = None,
+        clear_cost: bool = False,
+        add_on: bool = False,
+    ) -> dict[str, Any]:
+        """Persist a user-stated holding, or with add_on a fill on a held name."""
+        if not str(symbol or "").strip():
+            raise ValueError("symbol is required")
+        payload = self._memory().remember_holding(
+            symbol=symbol,
+            cost_basis=cost_basis,
+            size_hint=size_hint,
+            clear_cost=bool(clear_cost),
+            add_on=bool(add_on),
+            source="user_stated",
+        )
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-remember-holding",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def close_holding(self, symbol: str, forget: bool = False) -> dict[str, Any]:
+        """Close a user-stated holding (sold / retracted); forget also hides it from memory."""
+        if not str(symbol or "").strip():
+            raise ValueError("symbol is required")
+        payload = self._memory().close_holding(symbol=symbol, forget=bool(forget))
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-close-holding",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def reset_memory(self) -> dict[str, Any]:
+        """The Memory drawer's reset. Not a capability: no model or external agent can wipe memory."""
+        payload = self._memory().reset()
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-reset",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def forget_interest(self, symbol: str) -> dict[str, Any]:
+        """Forget the symbol's why-note when the user no longer watches it for that reason."""
+        if not str(symbol or "").strip():
+            raise ValueError("symbol is required")
+        payload = self._memory().forget_interest(symbol=symbol)
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-forget-interest",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def retire_market_claim(self, horizon: str, key: str) -> dict[str, Any]:
+        """Retire a MarketState claim the user says is wrong or out of date. Nothing replaces it here."""
+        if not str(key or "").strip():
+            raise ValueError("key is required")
+        payload = self._memory().retire_market_claim(horizon=str(horizon or "").strip(), key=key)
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-retire-market-claim",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def remember_interest(self, symbol: str, why: str | None = None) -> dict[str, Any]:
+        """Persist an interest note with an optional why for a symbol on the watchlist."""
+        if not str(symbol or "").strip():
+            raise ValueError("symbol is required")
+        memory = self._memory()
+        symbol_u = symbol.strip().upper()
+        watchlist = get_watchlist_service()
+        # Re-read only after a failed read, so a healthy cached list is not re-read on every call.
+        if hasattr(watchlist, "refresh_snapshot") and not watchlist.is_backend_configured():
+            watchlist.refresh_snapshot()
+        items = watchlist.get_watchlist_snapshot() or []
+        # A configured Mongo that failed to answer yields the fallback list, which is not the user's watchlist.
+        if getattr(getattr(watchlist, "config", None), "uri", None) and not watchlist.is_backend_configured():
+            raise ValueError("The watchlist could not be read, so nothing was saved. Try again later.")
+        if symbol_u not in {s.upper() for s in watchlist_symbols(items)}:
+            raise ValueError(
+                f"{symbol_u} is not on the watchlist. Check the ticker with the watchlist tool. "
+                "If it is absent, the user must add it there first."
+            )
+        payload = memory.remember_interest(symbol=symbol_u, why=why)
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-remember-interest",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def put_market_state(
+        self,
+        horizon: str,
+        key: str,
+        claim: str,
+        as_of: str | None = None,
+        source: str = "manual",
+    ) -> dict[str, Any]:
+        """Write/supersede a manual MarketState claim; newsletter rows come only from their batch writer."""
+        if horizon not in MARKET_HORIZONS:
+            raise ValueError(f"horizon must be {'|'.join(MARKET_HORIZONS)}")
+        if not str(key or "").strip() or not str(claim or "").strip():
+            raise ValueError("key and claim are required")
+        if source != "manual":
+            raise ValueError(f"source '{source}' is not writable here; this path writes source 'manual' only.")
+        payload = self._memory().put_market_state(
+            horizon=horizon,  # type: ignore[arg-type]
+            key=key,
+            claim=claim,
+            as_of=as_of,
+            source=source,
+        )
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="agent-memory-put-market-state",
+            view=None,
+            frame=None,
+        )
+        return payload
