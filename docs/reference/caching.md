@@ -69,7 +69,7 @@ The background manager only controls registered sources. Today that means:
 | `sec_filings.cache` | `clear_only` | 30 d | Invalidate the SEC CIK map, submissions, accession indexes, 8-K exhibits and parsed filings |
 | `estimates.cache` | `clear_only` | 3 d | Drop cached estimates |
 | `news.cache` | `clear_only` | 1 d | Drop cached headline feeds |
-| `fred.observations.<SERIES>` | `refresh` | 1 d | One per FRED series the macro calendar reads, registered on first read |
+| `fred.observations.<SERIES>` | `refresh` | 6 h | One per FRED series the macro calendar reads, registered on first read |
 
 ## Cache modes
 
@@ -197,7 +197,7 @@ Not every source has a fixture fallback.
 | Calendar | `private_calendar` | `events` | 7 d |
 | Macro events | `private_macro` | `events` | 7 d |
 | FRED | `fred` | `{series_name}` | 7 d |
-| FRED macro release values | `fred` | `observations.{series_id}` | 24 h |
+| FRED macro release values | `fred` | `observations.{series_id}` | 6 h |
 | Guru holdings | `guru_holdings` | `{guru_name}` | 7 d |
 
 ### Specialized namespaces
