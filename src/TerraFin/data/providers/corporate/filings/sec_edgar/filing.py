@@ -44,10 +44,7 @@ class SecEdgarUnavailableError(SecEdgarError):
 
 
 def sec_edgar_status_message() -> str:
-    return (
-        "SEC EDGAR access is unavailable until `TERRAFIN_SEC_USER_AGENT` is configured. "
-        + SEC_EDGAR_SETUP_EXAMPLE
-    )
+    return "SEC EDGAR access is unavailable until `TERRAFIN_SEC_USER_AGENT` is configured. " + SEC_EDGAR_SETUP_EXAMPLE
 
 
 def sec_edgar_is_configured() -> bool:
@@ -75,6 +72,17 @@ def create_sec_client(host_url: str = "data.sec.gov") -> SECClient:
     return SECClient(_sec_user_agent(), host_url)
 
 
+def _failure(what: str, url: str, exc: Exception) -> SecEdgarUnavailableError:
+    """Name the URL and the HTTP status. A 4xx is usually a wrong path; a timeout, 429 or 5xx is transient."""
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    detail = f"HTTP {status}" if status else type(exc).__name__
+    if status is None or status == 429 or status >= 500:
+        advice = "Retry later."
+    else:
+        advice = "Check the CIK, accession number and file name, then that `TERRAFIN_SEC_USER_AGENT` is set."
+    return SecEdgarUnavailableError(f"{what} failed for {url} ({detail}). {advice}")
+
+
 def _fetch_json(url: str, *, host_url: str = "data.sec.gov") -> dict[str, Any]:
     log.debug("SEC GET (json) %s", url)
     try:
@@ -86,10 +94,7 @@ def _fetch_json(url: str, *, host_url: str = "data.sec.gov") -> dict[str, Any]:
         raise
     except Exception as exc:
         log.warning("SEC EDGAR JSON fetch failed for %s: %s", url, exc)
-        raise SecEdgarUnavailableError(
-            "SEC EDGAR request failed. "
-            "Confirm `TERRAFIN_SEC_USER_AGENT` is configured and retry later."
-        ) from exc
+        raise _failure("SEC EDGAR request", url, exc) from exc
 
 
 def _fetch_text(url: str, *, host_url: str = "www.sec.gov") -> str:
@@ -103,10 +108,7 @@ def _fetch_text(url: str, *, host_url: str = "www.sec.gov") -> str:
         raise
     except Exception as exc:
         log.warning("SEC EDGAR text fetch failed for %s: %s", url, exc)
-        raise SecEdgarUnavailableError(
-            "SEC EDGAR filing download failed. "
-            "Confirm `TERRAFIN_SEC_USER_AGENT` is configured and retry later."
-        ) from exc
+        raise _failure("SEC EDGAR filing download", url, exc) from exc
 
 
 # ── Managed-cache wiring ────────────────────────────────────────────────────
@@ -360,7 +362,10 @@ def download_filing(cik: int, accession_number: str, file_name: str) -> str:
     need durable caching should go through `get_sec_data` which caches the
     post-parse markdown via the shared `sec_filings` namespace.
     """
-    url = f"https://www.sec.gov/Archives/edgar/data/{str(cik).zfill(10)}/{accession_number}/{file_name}"
+    # EDGAR paths use the accession number without dashes.
+    url = (
+        f"https://www.sec.gov/Archives/edgar/data/{str(cik).zfill(10)}/{accession_number.replace('-', '')}/{file_name}"
+    )
     return _fetch_text(url)
 
 
@@ -472,11 +477,9 @@ def _ensure_exhibit_registered(cik: int, accession_number: str, file_name: str) 
     from TerraFin.data.cache.manager import CachePayloadSpec
     from TerraFin.data.cache.registry import get_cache_manager
 
+    accession_number = accession_number.replace("-", "")
     source = _exhibit_source(cik, accession_number, file_name)
-    url = (
-        f"https://www.sec.gov/Archives/edgar/data/{str(cik).zfill(10)}/"
-        f"{accession_number}/{file_name}"
-    )
+    url = f"https://www.sec.gov/Archives/edgar/data/{str(cik).zfill(10)}/{accession_number}/{file_name}"
     get_cache_manager().register_payload(
         CachePayloadSpec(
             source=source,
