@@ -163,9 +163,6 @@ the same `(horizon, key)` space:
 - **File:** `TERRAFIN_AGENT_MEMORY_DB_PATH`, else `agent_memory.sqlite3` next to
   the session database, else in the state directory
   ([Configuration](#configuration)).
-- **Mongo mirror** (`agent/memory/mongo_mirror.py`): with a Mongo URI set, each
-  write upserts every changed row by `id`. A failure is logged and retried on
-  the next write. Nothing reads the mirror back.
 
 ## Compartments
 
@@ -281,9 +278,6 @@ something shows a row such as "Saved NVDA holding".
 | `TERRAFIN_AGENT_MEMORY_DB_PATH` | The SQLite file | No |
 | `TERRAFIN_AGENT_SESSION_DB_PATH` | Without the variable above, memory sits next to this file | No |
 | `TERRAFIN_STATE_DIR` | Without either variable above, memory sits in this directory | No |
-| `TERRAFIN_MONGODB_URI`, then `MONGODB_URI` | Turns the mirror on | Yes |
-| `TERRAFIN_MEMORY_MONGODB_DATABASE` | Mirror database. Unset: `TERRAFIN_WATCHLIST_MONGODB_DATABASE`, else `terrafin_status_db` | No |
-| `TERRAFIN_MEMORY_MONGODB_COLLECTION` | Mirror collection. Unset: `agent_memory` | No |
 
 With the flag off, nothing is captured, pinned or written, the tools are left
 out and the routes answer 503. `MemoryStore` still works when called directly,

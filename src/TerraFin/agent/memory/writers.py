@@ -39,9 +39,7 @@ def upsert_market_claims(claims: list[dict[str, Any]], *, source: str = "newslet
                 source=source,
                 evidence=raw.get("evidence"),
                 rank=raw.get("rank"),
-                mirror=False,
             )
             out.append(result)
         memory.store.retire_market_keys_not_in_batch(source=source, keep=keep)
-    memory._mirror()
     return out

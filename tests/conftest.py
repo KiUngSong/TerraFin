@@ -3,7 +3,7 @@ import os
 import pytest
 
 
-# Blank before any TerraFin import: dotenv never overrides a set key, so no test or late mirror thread reaches the live Mongo in `.env`.
+# Blank before any TerraFin import: dotenv never overrides a set key, so no test reaches the live Mongo in `.env`.
 for _key in ("TERRAFIN_MONGODB_URI", "MONGODB_URI"):
     os.environ[_key] = ""
 
@@ -34,8 +34,3 @@ def _drop_the_memory_service_after_each_test():
 def _newsletter_feed_off(monkeypatch):
     monkeypatch.setenv("TERRAFIN_MEMORY_NEWSLETTER_URL", "off")
 
-
-# The repo `.env` may name a live Mongo; a test's memory rows never reach it.
-@pytest.fixture(autouse=True)
-def _memory_mirror_off(monkeypatch):
-    monkeypatch.setattr("TerraFin.agent.memory.service.mirror_configured", lambda: False)

@@ -514,7 +514,7 @@ def test_cost_correction_keeps_size_hint(tmp_path: Path) -> None:
         }
     )
     mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"), capture_model=model)
-    mem.remember_holding(symbol="NVDA", cost_basis=180, size_hint="core", mirror=False)
+    mem.remember_holding(symbol="NVDA", cost_basis=180, size_hint="core")
 
     # A plain buy at a new price is an add-on fill; the cost basis stays.
     written = mem.capture_holdings_from_utterance("I bought NVDA at 172")
@@ -530,13 +530,13 @@ def test_cost_correction_keeps_size_hint(tmp_path: Path) -> None:
     assert (str(held.cost_basis), held.size_hint) == ("172", "core")
 
     # The model's explicit set keeps the field it did not pass, and clears the cost only when told to.
-    mem.remember_holding(symbol="NVDA", cost_basis=175, mirror=False)
+    mem.remember_holding(symbol="NVDA", cost_basis=175)
     held = mem.store.list_holdings(status="active")[0]
     assert (str(held.cost_basis), held.size_hint) == ("175", "core")
-    mem.remember_holding(symbol="NVDA", size_hint="small", mirror=False)
+    mem.remember_holding(symbol="NVDA", size_hint="small")
     held = mem.store.list_holdings(status="active")[0]
     assert (str(held.cost_basis), held.size_hint) == ("175", "small")
-    mem.remember_holding(symbol="NVDA", clear_cost=True, mirror=False)
+    mem.remember_holding(symbol="NVDA", clear_cost=True)
     held = mem.store.list_holdings(status="active")[0]
     assert (held.cost_basis, held.size_hint) == (None, "small")
 
@@ -549,8 +549,8 @@ def test_capture_against_the_held_direction_writes_nothing(tmp_path: Path) -> No
         }
     )
     mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"), capture_model=model)
-    mem.remember_holding(symbol="NVDA", cost_basis=180, size_hint="core", mirror=False)
-    mem.remember_holding(symbol="TSLA", cost_basis=250, size_hint="short", mirror=False)
+    mem.remember_holding(symbol="NVDA", cost_basis=180, size_hint="core")
+    mem.remember_holding(symbol="TSLA", cost_basis=250, size_hint="short")
     before = [h.to_dict() for h in mem.store.list_holdings(status=None)]
 
     assert mem.capture_holdings_from_utterance("I shorted NVDA at 170") == []
@@ -566,7 +566,7 @@ def test_capture_model_sees_the_held_names(tmp_path: Path) -> None:
         return json.dumps({"facts": [_fact("NVDA", "correct", "140")]})
 
     mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"), capture_model=model)
-    mem.remember_holding(symbol="NVDA", cost_basis=180, mirror=False)
+    mem.remember_holding(symbol="NVDA", cost_basis=180)
     assert mem.capture_holdings_from_utterance("My cost basis is 140")
     assert "Held now: NVDA (cost 180)" in prompts[0]
     assert str(mem.store.list_holdings(status="active")[0].cost_basis) == "140"
@@ -575,7 +575,7 @@ def test_capture_model_sees_the_held_names(tmp_path: Path) -> None:
 def test_same_price_restatement_writes_nothing(tmp_path: Path) -> None:
     model = _capture_model({"I bought NVDA at 180": [_fact("NVDA", "remember", "180")]})
     mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"), capture_model=model)
-    first = mem.remember_holding(symbol="NVDA", cost_basis="180.17", size_hint="core", mirror=False)
+    first = mem.remember_holding(symbol="NVDA", cost_basis="180.17", size_hint="core")
     assert mem.capture_holdings_from_utterance("I bought NVDA at 180") == []
     held = mem.store.list_holdings(status="active")
     assert [h.id for h in held] == [first["holding"]["id"]]
@@ -585,7 +585,7 @@ def test_same_price_restatement_writes_nothing(tmp_path: Path) -> None:
 def test_add_ons_keep_the_newest_ten(tmp_path: Path) -> None:
     replies = {f"I bought more NVDA at {price}": [_fact("NVDA", "add", str(price))] for price in range(101, 113)}
     mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"), capture_model=_capture_model(replies))
-    mem.remember_holding(symbol="NVDA", cost_basis=180, size_hint="core", mirror=False)
+    mem.remember_holding(symbol="NVDA", cost_basis=180, size_hint="core")
     for price in range(101, 113):
         assert mem.capture_holdings_from_utterance(f"I bought more NVDA at {price}")
     held = mem.store.list_holdings(status="active")[0]
@@ -596,16 +596,16 @@ def test_add_ons_keep_the_newest_ten(tmp_path: Path) -> None:
 def test_remember_holding_add_on_records_a_fill_and_keeps_the_first_cost(tmp_path: Path) -> None:
     mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
     with pytest.raises(ValueError, match="not held"):
-        mem.remember_holding(symbol="NVDA", cost_basis="172", add_on=True, mirror=False)
-    mem.remember_holding(symbol="NVDA", cost_basis="130", size_hint="40 shares", mirror=False)
+        mem.remember_holding(symbol="NVDA", cost_basis="172", add_on=True)
+    mem.remember_holding(symbol="NVDA", cost_basis="130", size_hint="40 shares")
 
-    added = mem.remember_holding(symbol="nvda", cost_basis="$172", size_hint="10 shares", add_on=True, mirror=False)
+    added = mem.remember_holding(symbol="nvda", cost_basis="$172", size_hint="10 shares", add_on=True)
     assert added["added_fill"]["price"] == "172"
     assert added["holding"]["cost_basis"] == "130" and added["holding"]["size_hint"] == "40 shares"
     # The same fill again writes nothing.
-    assert mem.remember_holding(symbol="NVDA", cost_basis="172", add_on=True, mirror=False)["added_fill"] is None
+    assert mem.remember_holding(symbol="NVDA", cost_basis="172", add_on=True)["added_fill"] is None
     with pytest.raises(ValueError, match="do not combine"):
-        mem.remember_holding(symbol="NVDA", cost_basis="180", add_on=True, clear_cost=True, mirror=False)
+        mem.remember_holding(symbol="NVDA", cost_basis="180", add_on=True, clear_cost=True)
     held = mem.store.list_holdings(status="active", symbol="NVDA")
     assert [fill["price"] for fill in held[0].add_ons] == ["172"]
 
@@ -672,17 +672,17 @@ def test_unranked_claims_of_one_day_keep_the_newest_written(tmp_path: Path) -> N
 
 def test_blank_cost_keeps_the_recorded_cost(tmp_path: Path) -> None:
     mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
-    mem.remember_holding(symbol="NVDA", cost_basis="120", mirror=False)
-    mem.remember_holding(symbol="NVDA", cost_basis="", size_hint="core", mirror=False)
+    mem.remember_holding(symbol="NVDA", cost_basis="120")
+    mem.remember_holding(symbol="NVDA", cost_basis="", size_hint="core")
     held = mem.store.list_holdings(status="active")[0]
     assert (str(held.cost_basis), held.size_hint) == ("120", "core")
 
 
 def test_close_of_an_unrecorded_symbol_reports_not_closed(tmp_path: Path) -> None:
     mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
-    assert mem.close_holding(symbol="ZZZZ", mirror=False)["closed"] is False
-    mem.remember_holding(symbol="NVDA", cost_basis="120", mirror=False)
-    assert mem.close_holding(symbol="NVDA", mirror=False)["closed"] is True
+    assert mem.close_holding(symbol="ZZZZ")["closed"] is False
+    mem.remember_holding(symbol="NVDA", cost_basis="120")
+    assert mem.close_holding(symbol="NVDA")["closed"] is True
 
 
 def test_hard_trim_cuts_the_overview_to_its_budget(tmp_path: Path) -> None:
@@ -810,8 +810,8 @@ def test_working_memory_route_is_503_when_off_and_the_projection_when_on(tmp_pat
 
     _enable_memory(monkeypatch)
     mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
-    mem.put_market_state(horizon="tactical", key="rates_scare", claim="Rates scare in flows.", mirror=False)
-    mem.remember_holding(symbol="NVDA", cost_basis=180, mirror=False)
+    mem.put_market_state(horizon="tactical", key="rates_scare", claim="Rates scare in flows.")
+    mem.remember_holding(symbol="NVDA", cost_basis=180)
     reset_agent_memory_service_for_tests(mem)
     on = client.get("/agent/api/working-memory", params={"focus": "nvda"})
     assert on.status_code == 200
@@ -834,24 +834,6 @@ def test_manual_market_state_refuses_live_data_keys_and_other_sources(tmp_path: 
         with pytest.raises(ValueError):
             service.put_market_state(horizon="theme", **kwargs)
     assert mem.store.list_market_state(status=None) == []
-
-
-def test_mirror_sends_a_superseded_row_marked_superseded(tmp_path: Path, monkeypatch) -> None:
-    sent: list[list[dict]] = []
-
-    def fake_mirror(rows):
-        sent.append(rows)
-        return {"mirrored": True, "count": len(rows)}
-
-    monkeypatch.setattr("TerraFin.agent.memory.service.mirror_configured", lambda: True)
-    monkeypatch.setattr("TerraFin.agent.memory.service.mirror_upsert", fake_mirror)
-    mem = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
-    first = mem.put_market_state(horizon="theme", key="geopolitics", claim="Old claim.")["item"]
-    second = mem.put_market_state(horizon="theme", key="geopolitics", claim="New claim.")["item"]
-
-    assert [row["id"] for row in sent[0]] == [first["id"]]
-    assert {row["id"]: row["status"] for row in sent[1]} == {first["id"]: "superseded", second["id"]: "active"}
-    assert mem.store.export_unmirrored() == []
 
 
 def _enable_research(monkeypatch) -> None:
@@ -967,7 +949,7 @@ def test_research_note_holds_no_numbers_or_question_text(tmp_path: Path, monkeyp
         report_status="ok",
     )
 
-    row = mem.store.export_unmirrored()[0]
+    row = mem.store.list_research_notes(status=None)[0].to_dict()
     assert set(row) == {
         "id",
         "compartment",

@@ -25,8 +25,6 @@ reasons, the risks and the prior work.
 - SQLite is the source of truth. Memory rows stay when the runtime drops a
   session that sat idle for 6 hours.
     - New fields live in `payload_json`, so they need no schema migration.
-    - Mongo is an optional write-only mirror for backup. The watchlist keeps
-      its own collections.
 - Memory is off by default: [Configuration](memory.md#configuration).
 
 ??? example "What the model reads: `working_memory` with focus ticker NVDA"

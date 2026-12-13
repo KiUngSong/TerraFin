@@ -78,8 +78,7 @@ class MemoryStore:
                     as_of TEXT NOT NULL,
                     source TEXT,
                     supersedes_id TEXT,
-                    updated_at TEXT NOT NULL,
-                    mirrored_at TEXT
+                    updated_at TEXT NOT NULL
                 )
                 """
             )
@@ -455,19 +454,3 @@ class MemoryStore:
         with self._connection() as connection:
             row = connection.execute("SELECT value FROM agent_memory_meta WHERE key = 'reset_at'").fetchone()
         return None if row is None else str(row[0])
-
-    def export_unmirrored(self) -> list[dict[str, Any]]:
-        """Every row changed since it was last mirrored, whatever its status."""
-        with self._connection() as connection:
-            rows = connection.execute(
-                "SELECT payload_json FROM agent_memory WHERE mirrored_at IS NULL OR mirrored_at != updated_at"
-            ).fetchall()
-        return [json.loads(str(row[0])) for row in rows]
-
-    def mark_mirrored(self, records: Iterable[dict[str, Any]]) -> None:
-        """Stamp each exported row as mirrored. A row changed since export stays pending."""
-        with self._connection() as connection:
-            connection.executemany(
-                "UPDATE agent_memory SET mirrored_at = updated_at WHERE id = ? AND updated_at = ?",
-                [(record["id"], record["updated_at"]) for record in records],
-            )

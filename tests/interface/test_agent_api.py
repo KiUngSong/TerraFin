@@ -1331,7 +1331,7 @@ def test_reset_memory_takes_only_a_confirmed_json_post_and_stays_out_of_the_sche
     client = _client(monkeypatch)
     monkeypatch.setenv(MEMORY_ENABLED_ENV, "1")
     memory = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
-    memory.remember_holding(symbol="AAPL", cost_basis=150, mirror=False)
+    memory.remember_holding(symbol="AAPL", cost_basis=150)
     reset_agent_memory_service_for_tests(memory)
 
     form = client.post("/agent/api/reset-memory", data={"confirm": "true"})
@@ -1381,7 +1381,7 @@ def test_reset_memory_waits_for_a_running_turn_or_task(monkeypatch, tmp_path) ->
 
     client = _client(monkeypatch)
     memory = AgentMemoryService(MemoryStore(tmp_path / "mem.sqlite3"))
-    memory.remember_holding(symbol="AAPL", cost_basis=150, mirror=False)
+    memory.remember_holding(symbol="AAPL", cost_basis=150)
     reset_agent_memory_service_for_tests(memory)
 
     monkeypatch.setitem(data_routes._IN_FLIGHT_HANDLES, "session-busy", None)
