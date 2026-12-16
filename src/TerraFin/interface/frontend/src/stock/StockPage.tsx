@@ -20,6 +20,7 @@ import GexPanel from './components/GexPanel';
 // is split into a chunk that only loads when the user opens the toggle.
 const IncomeSankeyCard = React.lazy(() => import('./components/IncomeSankeyCard'));
 import AdditionalFeatureToggle from './components/AdditionalFeatureToggle';
+import DartFilings from './components/DartFilings';
 import SecFilings from './components/SecFilings';
 import { useCompanyInfo, useEarnings, useFcfHistory, useGex, useIncomeSankey, type IncomeSankeyPeriod } from './useStockData';
 
@@ -150,9 +151,13 @@ const StockPage: React.FC = () => {
   // where the ticker has no SEC CIK. Reset on ticker change so switching
   // from 005930.KS to AAPL re-shows the section.
   const [hideSecFilings, setHideSecFilings] = React.useState(false);
+  const [hideDartFilings, setHideDartFilings] = React.useState(false);
   React.useEffect(() => {
     setHideSecFilings(false);
+    setHideDartFilings(false);
   }, [ticker]);
+  // KRX tickers file with DART, so they get the DART card instead of the SEC one.
+  const isKrx = /^\d{6}(\.(KS|KQ))?$/i.test(ticker);
 
   React.useEffect(() => {
     const route = window.location.pathname;
@@ -556,11 +561,24 @@ const StockPage: React.FC = () => {
           </section>
         ) : null}
 
-        {isEquity && !hideSecFilings ? (
+        {isEquity && isKrx && !hideDartFilings ? (
+          <section>
+            <InsightCard
+              title="DART Filings"
+              subtitle={`Filings for ${ticker} from this year and the two before. Open a filing to browse section-by-section.`}
+              fillContent
+              allowOverflow
+            >
+              <DartFilings ticker={ticker} onUnavailable={() => setHideDartFilings(true)} />
+            </InsightCard>
+          </section>
+        ) : null}
+
+        {isEquity && !isKrx && !hideSecFilings ? (
           <section>
             <InsightCard
               title="SEC Filings"
-              subtitle={`10-K / 10-Q filings for ${ticker}. Open a filing to browse section-by-section.`}
+              subtitle={`Filings for ${ticker} from this year and the two before. Open a filing to browse section-by-section.`}
               fillContent
               allowOverflow
             >

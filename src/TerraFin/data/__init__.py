@@ -12,6 +12,7 @@ from .contracts import (
     TOCEntry,
 )
 from .factory import DataFactory, get_data_factory
+from .providers.corporate.filings.dart import DartConfigurationError, DartError, DartUnavailableError
 from .providers.corporate.filings.sec_edgar import (
     build_toc,
     download_filing,
@@ -60,6 +61,10 @@ __all__ = [
     "get_company_filings",
     "get_ticker_to_cik_dict_cached",
     "parse_sec_filing",
+    # OpenDART errors, mapped to HTTP statuses by the agent routes.
+    "DartConfigurationError",
+    "DartError",
+    "DartUnavailableError",
     # Ticker metadata accessors used by stock payloads + DCF inputs.
     "get_ticker_earnings",
     "get_ticker_info",

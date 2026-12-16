@@ -26,6 +26,10 @@ method, so check before calling one.
 | List recent 10-K / 10-Q / 8-K filings and registration statements | `sec_filings(ticker)`                                        |
 | Get a single filing's TOC (no full body)                   | `sec_filing_document(ticker, accession, primaryDocument, form)`     |
 | Pull one filing section's markdown body                    | `sec_filing_section(..., sectionSlug, form)`                        |
+| List a Korean company's DART filings                       | `dart_filings(ticker, start_date, end_date, kind)`                  |
+| Get a DART report's TOC / one section's body               | `dart_filing_document(rcept_no)`, `dart_filing_section(rcept_no, section)` |
+| Get a Korean company's XBRL statements (won, as filed)     | `dart_financial_statements(ticker, year, report, fs_div)`           |
+| Get one quarter's statements as printed in the 10-Q / DART report | `filed_statements(ticker, period_end)`                       |
 | Run DCF / reverse DCF / Graham / relative valuation        | `valuation(ticker, ...)` (see [valuation.md](valuation.md) for turnaround inputs)|
 | Inspect FCF base candidates (3yr_avg / annual / TTM)       | `fcf_history(ticker, years)`                                        |
 | Get S&P 500 index-level DCF                                | `sp500_dcf()`                                                       |

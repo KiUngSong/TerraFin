@@ -17,6 +17,8 @@ from TerraFin.analytics.analysis.fundamental.dcf.inputs import (
     _three_year_avg_fcf,
 )
 from TerraFin.data import (
+    DartConfigurationError,
+    DartError,
     SecEdgarError,
     build_toc,
     fetch_and_parse_filing,
@@ -26,6 +28,7 @@ from TerraFin.data import (
     get_ticker_info,
     get_ticker_to_cik_dict_cached,
 )
+from TerraFin.data.providers.corporate.filings import dart
 from TerraFin.interface.pages.market_insights.payloads import canonical_macro_name, resolve_macro_type
 
 
@@ -321,10 +324,11 @@ def _resolve_cik(ticker: str) -> int:
     return int(cik)
 
 
-def build_filings_list_payload(ticker: str, *, limit: int = 20) -> dict[str, Any]:
+def build_filings_list_payload(ticker: str, *, limit: int = 20, years: int | None = None) -> dict[str, Any]:
     """List recent 10-K / 10-Q / 8-K filings and registration statements with EDGAR links.
 
-    `ticker` may also be `CIK<digits>`.
+    `ticker` may also be `CIK<digits>`. `years` lists every filing from this calendar year and the `years - 1`
+    before it instead of the newest `limit`.
     """
     normalized = ticker.upper()
     cik = _resolve_cik(ticker)
@@ -332,6 +336,19 @@ def build_filings_list_payload(ticker: str, *, limit: int = 20) -> dict[str, Any
         df = get_company_filings(cik, include_8k=True, include_registration=True)
     except SecEdgarError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    # EDGAR's recent block holds 1000 filings of every form, which for a heavy filer can end inside the window.
+    if years and df is not None and not df.empty and str(df["filingDate"].min()) > _window_start(years):
+        try:
+            df = get_company_filings(
+                cik,
+                include_8k=True,
+                include_registration=True,
+                include_history=True,
+                history_since=_window_start(years),
+            )
+        except SecEdgarError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     if df is None or df.empty:
         return {"ticker": normalized, "cik": cik, "forms": [], "filings": []}
@@ -356,7 +373,11 @@ def build_filings_list_payload(ticker: str, *, limit: int = 20) -> dict[str, Any
             }
         )
 
-    filings = every_filing[:limit]
+    if years:
+        since = _window_start(years)
+        filings = [f for f in every_filing if f["filingDate"] >= since]
+    else:
+        filings = every_filing[:limit]
 
     # Forms present in this result, in canonical order (10-K first, then 10-Q, 8-K,
     # the prospectus forms, then anything else). Lets the frontend build a form dropdown without
@@ -394,6 +415,92 @@ def build_filings_list_payload(ticker: str, *, limit: int = 20) -> dict[str, Any
         "forms": seen,
         "filings": filings,
         "latestByForm": latest_by_form,
+    }
+
+
+# Both filing cards list this calendar year and the two before it.
+FILING_CARD_YEARS = 3
+
+
+def _window_start(years: int) -> str:
+    """January 1st of the year `years - 1` before this one, as YYYY-MM-DD."""
+    return f"{datetime.now().year - years + 1}-01-01"
+
+
+def _dart_corp(ticker: str) -> dict[str, str]:
+    """The DART company for a KRX ticker; 404 when there is none or no OpenDART key, so the card hides."""
+    try:
+        return dart.resolve_corp(ticker)
+    except (DartConfigurationError, LookupError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DartError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+def build_dart_filings_list_payload(ticker: str) -> dict[str, Any]:
+    """A Korean company's periodic reports (사업/반기/분기보고서) and 주요사항보고서 in the window, newest first."""
+    corp = _dart_corp(ticker)
+    start = _window_start(FILING_CARD_YEARS)
+    try:
+        # A is periodic reports, B major-event reports (the 8-K counterpart).
+        rows = [
+            row for kind in ("A", "B") for row in dart.get_dart_filings(corp["corp_code"], start_date=start, kind=kind)
+        ]
+    except DartError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    rows.sort(key=lambda row: row["rcept_no"], reverse=True)
+    filings = []
+    for row in rows:
+        name = row["report_nm"]
+        period = re.search(r"\((\d{4}\.\d{2})\)", name)
+        rcept_dt = row["rcept_dt"]
+        filings.append(
+            {
+                "rceptNo": row["rcept_no"],
+                "report": re.sub(r"^\[[^\]]*\]\s*", "", name).split("(")[0].strip(),
+                "reportName": name,
+                "filingDate": f"{rcept_dt[:4]}-{rcept_dt[4:6]}-{rcept_dt[6:]}",
+                "period": period.group(1) if period else None,
+                "documentUrl": dart.VIEWER_URL.format(rcept_no=row["rcept_no"]),
+            }
+        )
+    # Periodic reports first, annual before half-year before quarterly, so the dropdown opens on one of them.
+    order = {"사업보고서": 0, "반기보고서": 1, "분기보고서": 2}
+    reports = sorted(dict.fromkeys(f["report"] for f in filings if f["report"]), key=lambda r: order.get(r, 3))
+    return {"ticker": ticker.upper(), "corpName": corp["corp_name"], "reports": reports, "filings": filings}
+
+
+def build_dart_filing_document_payload(ticker: str, rcept_no: str) -> dict[str, Any]:
+    """A DART report as markdown with a TOC down to numbered items (I. 회사의 개요 > 1. 회사의 개요)."""
+    _dart_corp(ticker)
+    try:
+        dart.resolve_filing_corp(rcept_no, ticker)
+        markdown = dart.get_dart_markdown(rcept_no)
+    except DartError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    rcept_no = rcept_no.strip()
+    # Levels 1-3 are the report, its parts and their items; deeper headings stay inside an item's body.
+    toc = [
+        {
+            "level": entry["level"],
+            "text": entry["text"],
+            "lineIndex": entry["line_index"],
+            "slug": entry["slug"],
+            "charCount": entry["char_count"],
+        }
+        for entry in build_toc(markdown, max_level=3)
+    ]
+    return {
+        "ticker": ticker.upper(),
+        "rceptNo": rcept_no,
+        "markdown": markdown,
+        "toc": toc,
+        "charCount": len(markdown),
+        "documentUrl": dart.VIEWER_URL.format(rcept_no=rcept_no),
     }
 
 

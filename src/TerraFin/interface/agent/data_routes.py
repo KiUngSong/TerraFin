@@ -73,7 +73,12 @@ from TerraFin.agent.storage.session_store import (
     TerraFinHostedViewContextRecord,
 )
 from TerraFin.agent.tools import TerraFinToolDefinition, TerraFinToolInvocationResult
-from TerraFin.data import SecEdgarConfigurationError, SecEdgarUnavailableError
+from TerraFin.data import (
+    DartConfigurationError,
+    DartError,
+    SecEdgarConfigurationError,
+    SecEdgarUnavailableError,
+)
 from TerraFin.interface.core.errors import AppRuntimeError
 
 
@@ -713,6 +718,20 @@ def _raise_http_error(exc: Exception) -> None:
             status_code=503,
             details={"feature": "agent_portfolio"},
         ) from exc
+    if isinstance(exc, DartConfigurationError):
+        raise AppRuntimeError(
+            str(exc),
+            code="dart_not_configured",
+            status_code=503,
+            details={"feature": "dart_filings"},
+        ) from exc
+    if isinstance(exc, DartError):
+        raise AppRuntimeError(
+            str(exc),
+            code="dart_unavailable",
+            status_code=503,
+            details={"feature": "dart_filings"},
+        ) from exc
     if isinstance(exc, KeyError):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     if isinstance(exc, LookupError):
@@ -1310,6 +1329,62 @@ def create_agent_data_router() -> APIRouter:
     ) -> dict:
         try:
             return service.sec_filing_section(ticker, accession, primaryDocument, sectionSlug, form=form)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/dart-filings")
+    def api_agent_dart_filings(
+        ticker: str = Query(..., min_length=1),
+        start_date: str | None = Query(default=None),
+        end_date: str | None = Query(default=None),
+        kind: str = Query(default="A"),
+    ) -> dict:
+        try:
+            return service.dart_filings(ticker, start_date=start_date, end_date=end_date, kind=kind)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/dart-filing-document")
+    def api_agent_dart_filing_document(
+        rcept_no: str = Query(..., min_length=1),
+        ticker: str | None = Query(default=None),
+    ) -> dict:
+        try:
+            return service.dart_filing_document(rcept_no, ticker=ticker)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/dart-filing-section")
+    def api_agent_dart_filing_section(
+        rcept_no: str = Query(..., min_length=1),
+        section: str = Query(..., min_length=1),
+        ticker: str | None = Query(default=None),
+    ) -> dict:
+        try:
+            return service.dart_filing_section(rcept_no, section, ticker=ticker)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/dart-financial-statements")
+    def api_agent_dart_financial_statements(
+        ticker: str = Query(..., min_length=1),
+        year: int = Query(..., ge=2015),
+        report: str = Query(default="annual"),
+        fs_div: str = Query(default="CFS"),
+        statement: str | None = Query(default=None),
+    ) -> dict:
+        try:
+            return service.dart_financial_statements(ticker, year, report=report, fs_div=fs_div, statement=statement)
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/filed-statements")
+    def api_agent_filed_statements(
+        ticker: str = Query(..., min_length=1),
+        period_end: str = Query(..., min_length=1),
+    ) -> dict:
+        try:
+            return service.filed_statements(ticker, period_end)
         except Exception as exc:
             _raise_http_error(exc)
 

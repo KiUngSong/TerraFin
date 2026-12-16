@@ -76,6 +76,31 @@ interface FilingDocument {
   documentUrl: string;
 }
 
+interface DartFilingRow {
+  rceptNo: string;
+  report: string;
+  reportName: string;
+  filingDate: string;
+  period: string | null;
+  documentUrl: string;
+}
+
+interface DartFilingsListResponse {
+  ticker: string;
+  corpName: string;
+  reports: string[];
+  filings: DartFilingRow[];
+}
+
+interface DartFilingDocument {
+  ticker: string;
+  rceptNo: string;
+  markdown: string;
+  toc: TocEntry[];
+  charCount: number;
+  documentUrl: string;
+}
+
 interface FcfHistoryRow {
   year: string | null;
   fcf: number | null;
@@ -136,7 +161,7 @@ export interface IncomeSankeyResponse {
   links: IncomeSankeyLink[];
 }
 
-export type { ChartPoint, CompanyInfo, EarningsRecord, FcfCandidates, FcfHistoryResponse, FcfHistoryRow, FilingDocument, FilingRow, FilingsListResponse, TocEntry };
+export type { ChartPoint, CompanyInfo, DartFilingDocument, DartFilingRow, DartFilingsListResponse, EarningsRecord, FcfCandidates, FcfHistoryResponse, FcfHistoryRow, FilingDocument, FilingRow, FilingsListResponse, TocEntry };
 
 export interface GexBucket {
   strike?: number | null;
@@ -304,7 +329,8 @@ export function useFilings(ticker: string, enabled = true) {
     }
     setLoading(true);
     setError(null);
-    fetch(`/stock/api/filings?ticker=${encodeURIComponent(ticker)}`)
+    // The server's card window, the same one the DART card uses.
+    fetch(`/stock/api/filings?ticker=${encodeURIComponent(ticker)}&window=true`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d: FilingsListResponse) => setData(d))
       .catch((e) => setError(e.message))
@@ -341,6 +367,55 @@ export function useFilingDocument(
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [accession, enabled, form, primaryDocument, ticker]);
+
+  return { data, loading, error };
+}
+
+export function useDartFilings(ticker: string) {
+  const [data, setData] = useState<DartFilingsListResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!ticker) {
+      setData(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    fetch(`/stock/api/dart-filings?ticker=${encodeURIComponent(ticker)}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
+      .then((d: DartFilingsListResponse) => setData(d))
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [ticker]);
+
+  return { data, loading, error };
+}
+
+export function useDartFilingDocument(ticker: string, rceptNo: string | null) {
+  const [data, setData] = useState<DartFilingDocument | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!ticker || !rceptNo) {
+      setData(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    const qs = new URLSearchParams({ ticker, rceptNo });
+    fetch(`/stock/api/dart-filing-document?${qs.toString()}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
+      .then((d: DartFilingDocument) => setData(d))
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [rceptNo, ticker]);
 
   return { data, loading, error };
 }

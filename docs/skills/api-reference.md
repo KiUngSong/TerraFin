@@ -143,6 +143,11 @@ The [route summary](usage.md#route-summary) lists every route, generated
 from the capability registry. `/openapi.json` on a running server is the
 authority.
 
+The Korean DART routes (`/agent/api/dart-filings`, `dart-filing-document`,
+`dart-filing-section`, `dart-financial-statements`) need `OPENDART_API`.
+Without it they return 503 with error code `dart_not_configured`, as does
+`/agent/api/filed-statements` for a 6-digit KRX code.
+
 ## Hosted Agent Runtime
 
 Prefix: `/agent/api/runtime/*`

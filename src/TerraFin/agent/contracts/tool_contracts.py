@@ -401,6 +401,125 @@ HOSTED_TOOL_CONTRACTS: dict[str, dict[str, Any]] = {
         ),
         "response_model": "SecFilingSectionResponse",
     },
+    "dart_filings": {
+        "input_schema": _object_schema(
+            properties={
+                "ticker": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A 6-digit KRX stock code (e.g. '005930', '005930.KS') or an 8-digit DART corp code.",
+                },
+                "start_date": {
+                    "type": "string",
+                    "description": "First filing date, YYYY-MM-DD. Defaults to one year before end_date.",
+                },
+                "end_date": {"type": "string", "description": "Last filing date, YYYY-MM-DD. Defaults to today."},
+                "kind": {
+                    "type": "string",
+                    "enum": ["", *"ABCDEFGHIJ"],
+                    "default": "A",
+                    "description": (
+                        "OpenDART filing kind (pblntf_ty): 'A' periodic reports (사업/반기/분기보고서), "
+                        "'B' major events, 'C' issuance, 'D' shareholding, 'E' other, 'F' audit, "
+                        "'I' exchange disclosures; '' lists every kind."
+                    ),
+                },
+            },
+            required=["ticker"],
+        ),
+        "response_model": "DartFilingsListResponse",
+    },
+    "dart_filing_document": {
+        "input_schema": _object_schema(
+            properties={
+                "rcept_no": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "14-digit DART receipt number from dart_filings.",
+                },
+                "ticker": {
+                    "type": "string",
+                    "description": "The company's stock code; when given, rcept_no must be one of its filings.",
+                },
+            },
+            required=["rcept_no"],
+        ),
+        "response_model": "DartFilingDocumentResponse",
+    },
+    "dart_filing_section": {
+        "input_schema": _object_schema(
+            properties={
+                "rcept_no": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "14-digit DART receipt number from dart_filings.",
+                },
+                "section": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A TOC title (e.g. '2-1. 연결 재무상태표') or slug from dart_filing_document; use the slug when a title repeats.",
+                },
+                "ticker": {
+                    "type": "string",
+                    "description": "The company's stock code; when given, rcept_no must be one of its filings.",
+                },
+            },
+            required=["rcept_no", "section"],
+        ),
+        "response_model": "DartFilingSectionResponse",
+    },
+    "dart_financial_statements": {
+        "input_schema": _object_schema(
+            properties={
+                "ticker": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A 6-digit KRX stock code (e.g. '005930') or an 8-digit DART corp code.",
+                },
+                "year": {"type": "integer", "minimum": 2015, "description": "Business year (bsns_year)."},
+                "report": {
+                    "type": "string",
+                    "enum": ["annual", "half", "q1", "q3", "11011", "11012", "11013", "11014"],
+                    "default": "annual",
+                    "description": "Report: annual 11011, half 11012, q1 11013, q3 11014.",
+                },
+                "fs_div": {
+                    "type": "string",
+                    "enum": ["CFS", "OFS"],
+                    "default": "CFS",
+                    "description": "CFS consolidated, OFS separate.",
+                },
+                "statement": {
+                    "type": "string",
+                    "enum": ["BS", "IS", "CIS", "CF", "SCE"],
+                    "description": "Keep only one statement (sj_div). Omit for all.",
+                },
+            },
+            required=["ticker", "year"],
+        ),
+        "response_model": "DartFinancialStatementsResponse",
+    },
+    "filed_statements": {
+        "input_schema": _object_schema(
+            properties={
+                "ticker": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A US ticker (SEC 10-Q) or a 6-digit KRX stock code (DART report), e.g. 'NVDA', '005930'.",
+                },
+                "period_end": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": (
+                        "The quarter's end date, YYYY-MM-DD, as the filing reports it (sec_filings' reportDate for "
+                        "a US company, e.g. '2026-07-26' for a fiscal quarter); a fourth quarter is not supported."
+                    ),
+                },
+            },
+            required=["ticker", "period_end"],
+        ),
+        "response_model": "FiledStatementsResponse",
+    },
     "fear_greed": {
         "input_schema": _object_schema(properties={}, required=[]),
         "response_model": "FearGreedResponse",

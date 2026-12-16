@@ -306,6 +306,30 @@ class SecFilingSectionResponse(_PermissiveResponse):
     sectionSlug: str | None = None
 
 
+class DartFilingsListResponse(_PermissiveResponse):
+    ticker: str | None = None
+    corpCode: str | None = None
+
+
+class DartFilingDocumentResponse(_PermissiveResponse):
+    rceptNo: str | None = None
+
+
+class DartFilingSectionResponse(_PermissiveResponse):
+    rceptNo: str | None = None
+    section: str | None = None
+
+
+class DartFinancialStatementsResponse(_PermissiveResponse):
+    ticker: str | None = None
+    corpCode: str | None = None
+
+
+class FiledStatementsResponse(_PermissiveResponse):
+    ticker: str | None = None
+    period_end: str | None = None
+
+
 class NewsResponse(_PermissiveResponse):
     query: str | None = None
     count: int | None = None

@@ -1,5 +1,6 @@
 import logging
 import math
+import re
 from typing import Any, Iterable
 
 from fastapi import HTTPException
@@ -22,6 +23,8 @@ from TerraFin.analytics.analysis.risk.profile import run_risk_profile
 from TerraFin.analytics.analysis.risk.returns import extract_close_series
 from TerraFin.data import DataFactory, find_company, get_data_factory, indicator_registry
 from TerraFin.data.contracts import TimeSeriesDataFrame
+from TerraFin.data.providers.corporate.filings import dart
+from TerraFin.data.providers.corporate.filings.filed import get_filed_statements
 from TerraFin.data.watchlist_service import get_watchlist_service
 from TerraFin.interface.pages.market_insights.payloads import (
     build_macro_info_payload,
@@ -678,6 +681,164 @@ class TerraFinAgentService:
             "processing": _full_processing(
                 requested_depth="full",
                 source_version="sec-filing-section",
+                view=None,
+                frame=None,
+            ),
+        }
+
+    def dart_filings(
+        self,
+        ticker: str,
+        *,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        kind: str = "A",
+    ) -> dict[str, Any]:
+        """List a Korean company's DART filings (periodic reports by default) with viewer links."""
+        corp = dart.resolve_corp(ticker)
+        filings = dart.get_dart_filings(corp["corp_code"], start_date=start_date, end_date=end_date, kind=kind)
+        # Keyed by report name without a correction prefix or period ("[기재정정]분기보고서 (2026.09)" -> "분기보고서");
+        # the newest period wins, then the newest receipt, so a late correction of an old period does not.
+        latest_by_report: dict[str, dict[str, Any]] = {}
+        for filing in filings:
+            name = re.sub(r"^\[[^\]]*\]\s*", "", filing["report_nm"]).split("(")[0].strip()
+            period = re.search(r"\((\d{4}\.\d{2})\)", filing["report_nm"])
+            rank = (period.group(1) if period else "", filing["rcept_no"])
+            current = latest_by_report.get(name)
+            if name and (current is None or rank > current["_rank"]):
+                latest_by_report[name] = {**filing, "_rank": rank}
+        latest_by_report = {
+            name: {k: v for k, v in filing.items() if k != "_rank"} for name, filing in latest_by_report.items()
+        }
+        return {
+            "ticker": ticker.strip().upper(),
+            "corpCode": corp["corp_code"],
+            "corpName": corp["corp_name"],
+            "stockCode": corp["stock_code"],
+            "filings": filings,
+            "latestByReport": latest_by_report,
+            "processing": _full_processing(
+                requested_depth="full",
+                source_version="dart-filings-list",
+                view=None,
+                frame=None,
+            ),
+        }
+
+    def dart_filing_document(self, rcept_no: str, *, ticker: str | None = None) -> dict[str, Any]:
+        """A DART report's table of contents without the body; read sections with ``dart_filing_section``."""
+        if ticker:
+            dart.resolve_filing_corp(rcept_no, ticker)
+        document = dart.get_dart_document(rcept_no)
+        return {
+            "ticker": ticker,
+            "rceptNo": document["rceptNo"],
+            "toc": [{key: value for key, value in e.items() if key != "lineIndex"} for e in document["toc"]],
+            "charCount": document["charCount"],
+            "documentUrl": document["documentUrl"],
+            "processing": _full_processing(
+                requested_depth="full",
+                source_version="dart-filing-document",
+                view=None,
+                frame=None,
+            ),
+        }
+
+    def dart_filing_section(self, rcept_no: str, section: str, *, ticker: str | None = None) -> dict[str, Any]:
+        """One section of a DART report by TOC title or slug, including its sub-sections."""
+        if ticker:
+            dart.resolve_filing_corp(rcept_no, ticker)
+        document = dart.get_dart_document(rcept_no)
+        toc = document["toc"]
+        wanted = section.strip()
+        squashed = re.sub(r"\s+", "", wanted).casefold()
+        entry = next((e for e in toc if e["slug"] == wanted), None)
+        if entry is None:
+            # A title several sections share is ambiguous; slugs are unique.
+            for matches in (
+                [e for e in toc if e["text"] == wanted],
+                [e for e in toc if re.sub(r"\s+", "", e["text"]).casefold() == squashed],
+                [e for e in toc if squashed and squashed in re.sub(r"\s+", "", e["text"]).casefold()],
+            ):
+                if len(matches) > 1:
+                    slugs = ", ".join(e["slug"] for e in matches)
+                    raise LookupError(
+                        f"Section '{section}' matches {len(matches)} sections of DART filing "
+                        f"{document['rceptNo']}. Retry with one of these slugs: {slugs}"
+                    )
+                if matches:
+                    entry = matches[0]
+                    break
+        if entry is None:
+            listing = "; ".join(f"{e['text']} ({e['charCount']:,} chars)" for e in toc)
+            raise LookupError(
+                f"Section '{section}' not found in DART filing {document['rceptNo']}. "
+                f"Retry with one of these TOC titles: {listing}"
+            )
+
+        lines = document["markdown"].split("\n")
+        later = [e for e in toc if e["lineIndex"] > entry["lineIndex"] and e["level"] <= entry["level"]]
+        end_line = later[0]["lineIndex"] if later else len(lines)
+        body = "\n".join(lines[entry["lineIndex"] + 1 : end_line]).strip()
+        return {
+            "ticker": ticker,
+            "rceptNo": document["rceptNo"],
+            "section": entry["slug"],
+            "sectionTitle": entry["text"],
+            "markdown": body,
+            "charCount": len(body),
+            "documentUrl": document["documentUrl"],
+            "processing": _full_processing(
+                requested_depth="full",
+                source_version="dart-filing-section",
+                view=None,
+                frame=None,
+            ),
+        }
+
+    def dart_financial_statements(
+        self,
+        ticker: str,
+        year: int,
+        *,
+        report: str = "annual",
+        fs_div: str = "CFS",
+        statement: str | None = None,
+    ) -> dict[str, Any]:
+        """XBRL statement rows from OpenDART (fnlttSinglAcntAll), amounts in won as filed."""
+        corp = dart.resolve_corp(ticker)
+        report_code = dart.resolve_report_code(report)
+        rows = dart.get_dart_statements(corp["corp_code"], int(year), report_code, fs_div)
+        if statement:
+            wanted = statement.strip().upper()
+            if wanted not in dart.STATEMENT_DIVS:
+                raise ValueError(f"statement must be one of {', '.join(dart.STATEMENT_DIVS)}, got '{statement}'.")
+            rows = [row for row in rows if row.get("sj_div") == wanted]
+        return {
+            "ticker": ticker.strip().upper(),
+            "corpCode": corp["corp_code"],
+            "corpName": corp["corp_name"],
+            "year": int(year),
+            "reportCode": report_code,
+            "fsDiv": fs_div.strip().upper(),
+            "currency": "KRW",
+            "rceptNo": rows[0].get("rcept_no") if rows else None,
+            "rows": rows,
+            "processing": _full_processing(
+                requested_depth="full",
+                source_version="dart-financial-statements",
+                view=None,
+                frame=None,
+            ),
+        }
+
+    def filed_statements(self, ticker: str, period_end: str) -> dict[str, Any]:
+        """One quarter's consolidated statements as filed (SEC 10-Q or DART report), money in millions."""
+        return {
+            **get_filed_statements(ticker, period_end),
+            "processing": _full_processing(
+                requested_depth="full",
+                source_version="filed-statements",
                 view=None,
                 frame=None,
             ),

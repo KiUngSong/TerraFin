@@ -40,6 +40,7 @@ Provider credentials resolve in this order:
 |----------|---------|
 | `FRED_API_KEY` | Enables FRED-backed economic series |
 | `TERRAFIN_SEC_USER_AGENT` | Required SEC EDGAR contact string for filings and 13F access |
+| `OPENDART_API` | OpenDART API key; enables the Korean DART filing tools |
 
 ## Private Access And Watchlist Persistence
 

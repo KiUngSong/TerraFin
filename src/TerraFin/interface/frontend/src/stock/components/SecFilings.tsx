@@ -465,4 +465,12 @@ const unsupportedStyle: React.CSSProperties = {
   justifyContent: 'space-between', flexWrap: 'wrap',
 };
 
+// Shared with DartFilings, which renders a DART report in the same reader.
+export {
+  accordionStyle, chevronStyle, dimStyle, edgarLinkStyle, edgarPillStyle, errorStyle, excerptForAgent,
+  filingListStyle, filingRowStyle, formLabelStyle, formRowStyle, headerBadgeStyle, headerLeftStyle,
+  headerTitleStyle, itemCardStyle, itemHeaderStyle, itemsWrapStyle, partCardStyle, partHeaderStyle,
+  pickerHintStyle, readerHeaderStyle, readerWrapStyle, rootStyle, sectionBodyStyle, selectStyle, sliceSection,
+};
+
 export default SecFilings;

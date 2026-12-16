@@ -59,13 +59,18 @@ Capabilities behind a feature flag are not listed here.
 | `growth_series` | Revenue and EPS YoY growth series for a ticker. | `GET /agent/api/growth-series`, `terrafin-agent growth-series` |
 | `valuation` | DCF (incl. turnaround mode), reverse DCF, relative valuation, Graham number. | `GET /agent/api/valuation` |
 
-## SEC filings and research
+## Filings (SEC, DART) and research
 
 | Capability | What it does | How to reach it |
 | --- | --- | --- |
 | `sec_filings` | List recent 10-K / 10-Q / 8-K filings and registration statements with EDGAR URLs. | `GET /agent/api/sec-filings` |
 | `sec_filing_document` | Filing table-of-contents (sections + char counts) without full body. | `GET /agent/api/sec-filing-document` |
 | `sec_filing_section` | Verbatim markdown body of one filing section by slug. | `GET /agent/api/sec-filing-section` |
+| `dart_filings` | List a Korean company's DART filings (periodic reports by default) with viewer links. | `GET /agent/api/dart-filings` |
+| `dart_filing_document` | DART report table of contents (sections + char counts) without the body. | `GET /agent/api/dart-filing-document` |
+| `dart_filing_section` | Markdown body of one DART report section by title or slug. | `GET /agent/api/dart-filing-section` |
+| `dart_financial_statements` | XBRL statement rows from OpenDART, amounts in won as filed. | `GET /agent/api/dart-financial-statements` |
+| `filed_statements` | One quarter's consolidated statements as filed (SEC 10-Q or DART report), money in millions. | `GET /agent/api/filed-statements` |
 
 ## Sentiment, risk and market regime
 

@@ -389,8 +389,10 @@ The page itself uses the shared TerraFin chart session and progressive
 | `GET` / `POST` | `/stock/api/reverse-dcf` | Reverse DCF (market-implied growth). POST accepts `projectionYears`, `growthProfile`, base overrides. |
 | `GET` | `/stock/api/beta-estimate` | TerraFin's `beta_5y_monthly` estimate against the mapped benchmark. |
 | `GET` | `/stock/api/gex` | GEX snapshot for a ticker (`?ticker=`). Returns regime, spot, zero-gamma strike, call/put walls, by-strike and by-expiration GEX buckets. |
-| `GET` | `/stock/api/filings` | Recent 10-K / 10-Q / 8-K filings and registration statements (S-1, F-1, their amendments, 424B1 / 424B4 prospectuses) with EDGAR URLs (`?ticker=`, which also takes `CIK<digits>`, `limit=`) |
+| `GET` | `/stock/api/filings` | Recent 10-K / 10-Q / 8-K filings and registration statements (S-1, F-1, their amendments, 424B1 / 424B4 prospectuses) with EDGAR URLs (`?ticker=`, which also takes `CIK<digits>`, `limit=`). `window=true` lists every filing from this calendar year and the two before instead of the newest `limit`, the DART card's window. |
 | `GET` | `/stock/api/filing-document` | Parsed markdown + TOC for one filing (`?ticker=`, `accession=`, `primaryDocument=`, `form=`, `includeImages=`) |
+| `GET` | `/stock/api/dart-filings` | A KRX company's 사업 / 반기 / 분기 / 주요사항보고서 from this calendar year and the two before, with DART viewer URLs (`?ticker=`). 404 when DART does not list the company or there is no OpenDART key. |
+| `GET` | `/stock/api/dart-filing-document` | Parsed markdown + TOC for one DART report (`?ticker=`, `rceptNo=`) |
 | `GET` | `/resolve-ticker?q=...` | Resolve a query string to a ticker symbol and company name (root route — no `/stock/api/` prefix) |
 
 ### Page layout (`/stock/{ticker}`)
@@ -404,7 +406,7 @@ content scrolls inside the cards rather than expanding them.
 | 2 *(capped at 280px desktop)* | **Earnings History** (EPS estimate / reported / surprise table, vertical scroll) | **FCF / Share History** (annual FCF/share bars, latest-TTM right-gutter callout, 3yr-Avg dashed reference line) |
 | 3 | **DCF Valuation** (input form + Projected FCF chart at the bottom) | **DCF Valuation Result** (intrinsic value tiles, sensitivity heatmap, projection table) |
 | 4 | **Reverse DCF** *(toggled, collapsed by default)* — when expanded, shows input + result side-by-side mirroring Row 3. The Reverse DCF Result card carries its own Projected FCF chart at the bottom. |
-| 5 | **SEC Filings** (US-listed issuers only; auto-hidden otherwise). |
+| 5 | **SEC Filings** (US-listed issuers only; auto-hidden otherwise), or **DART Filings** for KRX tickers. |
 
 ### DCF Valuation card
 
@@ -479,6 +481,16 @@ For supported tickers the card surfaces:
 The parsed markdown is cached for 30 days via the shared `sec_filings`
 CacheManager namespace (see [caching.md](../reference/caching.md)). See [data-layer.md](../reference/data-layer.md) for the
 underlying `parse_sec_filing` / `build_toc` / `fetch_and_parse_filing` helpers.
+
+KRX tickers (`005930`, `005930.KS`, `.KQ`) get a **DART Filings** card in
+the same place, in the same layout:
+
+- a report dropdown (사업보고서, 반기보고서, 분기보고서, 주요사항보고서);
+- a **View on DART** link per filing;
+- a reader whose outer collapsibles are the report's parts (I. 회사의 개요)
+  and whose inner ones are their numbered items, each with its sub-sections.
+
+The card hides when DART does not list the company or the server has no `OPENDART_API` key.
 
 For 8-K (and 8-K/A) filings, the route returns the parsed cover doc plus any
 EX-99.x exhibits (earnings press release as `## Exhibit 99.1 — Press Release`,

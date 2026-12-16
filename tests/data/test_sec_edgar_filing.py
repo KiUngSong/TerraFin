@@ -136,6 +136,34 @@ def test_get_company_filings_paginates_history_when_requested(monkeypatch) -> No
     assert set(df_full["accessionNumber"]) == {"recent-a", "old-a", "old-b"}
 
 
+def test_get_company_filings_history_since_skips_older_history_files(monkeypatch) -> None:
+    recent = {
+        "filings": {
+            "recent": {"form": ["10-K"], "accessionNumber": ["recent-a"], "filingDate": ["2025-01-01"]},
+            "files": [
+                {"name": "CIK0000000123-submissions-001.json", "filingTo": "2024-06-30"},
+                {"name": "CIK0000000123-submissions-002.json", "filingTo": "2023-06-30"},
+            ],
+        }
+    }
+    fetched: list[str] = []
+
+    def fake_fetch_json(url: str, *, host_url: str = "data.sec.gov") -> dict:
+        fetched.append(url)
+        if url.endswith("submissions-001.json"):
+            return {"form": ["10-Q"], "accessionNumber": ["old-a"], "filingDate": ["2024-05-01"]}
+        if url.endswith("submissions-002.json"):
+            return {"form": ["10-Q"], "accessionNumber": ["old-b"], "filingDate": ["2023-05-01"]}
+        return recent
+
+    monkeypatch.setattr(filing, "_fetch_json", fake_fetch_json)
+
+    df = filing.get_company_filings(123, include_history=True, history_since="2024-01-01")
+
+    assert set(df["accessionNumber"]) == {"recent-a", "old-a"}
+    assert not any(url.endswith("submissions-002.json") for url in fetched)
+
+
 def test_get_company_filings_returns_none_for_missing_cik() -> None:
     assert filing.get_company_filings(None) is None
 

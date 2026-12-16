@@ -236,3 +236,85 @@ def test_build_filing_document_payload_propagates_unsupported_form_as_422(monkey
             form="DEF 14A",
         )
     assert exc.value.status_code == 422
+
+
+def test_dart_filings_list_names_each_report_without_correction_or_period(monkeypatch) -> None:
+    monkeypatch.setattr(
+        payloads.dart,
+        "resolve_corp",
+        lambda t: {"corp_code": "00126380", "corp_name": "삼성전자", "stock_code": "005930"},
+    )
+    rows = [
+        {"rcept_no": "20261116001482", "report_nm": "분기보고서 (2026.09)", "rcept_dt": "20261116"},
+        {"rcept_no": "20260320000001", "report_nm": "[기재정정]사업보고서 (2025.12)", "rcept_dt": "20260320"},
+    ]
+    monkeypatch.setattr(
+        payloads.dart, "get_dart_filings", lambda corp_code, start_date=None, kind="A": rows if kind == "A" else []
+    )
+
+    result = payloads.build_dart_filings_list_payload("005930.ks")
+
+    assert result["ticker"] == "005930.KS"
+    assert result["reports"] == ["사업보고서", "분기보고서"]
+    second = result["filings"][1]
+    assert (second["report"], second["period"], second["filingDate"]) == ("사업보고서", "2025.12", "2026-03-20")
+    assert second["documentUrl"] == "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260320000001"
+
+
+@pytest.mark.parametrize(
+    "error", [payloads.DartConfigurationError("no key"), ValueError("not KRX"), LookupError("none")]
+)
+def test_dart_filings_list_is_404_when_the_card_should_hide(monkeypatch, error) -> None:
+    def fail(ticker):
+        raise error
+
+    monkeypatch.setattr(payloads.dart, "resolve_corp", fail)
+    with pytest.raises(HTTPException) as exc:
+        payloads.build_dart_filings_list_payload("AAPL")
+    assert exc.value.status_code == 404
+
+
+def test_dart_filing_document_toc_stops_at_items_and_counts_their_subsections(monkeypatch) -> None:
+    monkeypatch.setattr(
+        payloads.dart, "resolve_corp", lambda t: {"corp_code": "00126380", "corp_name": "", "stock_code": "005930"}
+    )
+    monkeypatch.setattr(payloads.dart, "resolve_filing_corp", lambda r, t: {})
+    markdown = (
+        "# 분기보고서\n## III. 재무에 관한 사항\n### 2. 연결재무제표\n"
+        "#### 2-1. 연결 재무상태표\nbody\n### 3. 주석\nnote"
+    )
+    monkeypatch.setattr(payloads.dart, "get_dart_markdown", lambda r: markdown)
+
+    result = payloads.build_dart_filing_document_payload("005930", "20261116001482")
+
+    assert [e["level"] for e in result["toc"]] == [1, 2, 3, 3]
+    item = result["toc"][2]
+    assert item["text"] == "2. 연결재무제표"
+    assert item["charCount"] == len("#### 2-1. 연결 재무상태표\nbody\n")
+
+
+def test_build_filings_list_payload_years_lists_every_filing_in_the_window(monkeypatch, cik_mapping) -> None:
+    monkeypatch.setattr(
+        payloads, "get_company_filings", lambda cik, include_8k=False, include_registration=False: _stub_filings_df()
+    )
+    monkeypatch.setattr(payloads, "_window_start", lambda years: "2024-08-01")
+
+    result = payloads.build_filings_list_payload("AAPL", limit=10, years=3)
+
+    assert [f["filingDate"] for f in result["filings"]] == ["2025-02-02", "2024-11-02", "2024-08-10", "2024-08-02"]
+
+
+def test_build_filings_list_payload_reads_edgar_history_when_recent_block_ends_inside_window(
+    monkeypatch, cik_mapping
+) -> None:
+    def filings(cik, include_8k=False, include_registration=False, include_history=False, history_since=None):
+        assert history_since in (None, "2024-08-01")
+        df = _stub_filings_df()
+        return df if include_history else df[df.filingDate >= "2024-11-01"]
+
+    monkeypatch.setattr(payloads, "get_company_filings", filings)
+    monkeypatch.setattr(payloads, "_window_start", lambda years: "2024-08-01")
+
+    result = payloads.build_filings_list_payload("AAPL", years=3)
+
+    assert [f["filingDate"] for f in result["filings"]][-1] == "2024-08-02"

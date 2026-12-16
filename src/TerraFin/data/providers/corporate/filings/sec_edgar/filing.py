@@ -21,6 +21,7 @@ SEC_CIK_NAMESPACE = "sec.cik"
 SEC_SUBMISSIONS_NAMESPACE = "sec.submissions"
 SEC_ACCESSION_INDEX_NAMESPACE = "sec.accession_index"
 SEC_EXHIBIT_NAMESPACE = "sec.exhibit"
+SEC_FILED_NAMESPACE = "sec.filed_statements"
 
 _CIK_MAPPING_SOURCE = "sec.cik.mapping"
 _CIK_MAPPING_KEY = "mapping"
@@ -206,16 +207,17 @@ def clear_sec_index_cache() -> None:
 
 
 def clear_sec_filings_cache() -> None:
-    """Clear every SEC-filings cache: CIK map, submissions, parsed markdown."""
+    """Clear every SEC-filings cache: CIK map, submissions, parsed markdown, filed statements."""
     from TerraFin.data.cache.manager import CacheManager
     from TerraFin.data.cache.registry import get_cache_manager
 
     clear_sec_index_cache()
     manager = get_cache_manager()
     for source in list(manager._payload_specs):
-        if source.startswith("sec.parsed."):
+        if source.startswith(("sec.parsed.", "sec.filed_statements.")):
             manager.clear_payload(source)
     CacheManager.file_cache_clear(SEC_FILINGS_CACHE_NAMESPACE)
+    CacheManager.file_cache_clear(SEC_FILED_NAMESPACE)
 
 
 # ── Public API ──────────────────────────────────────────────────────────────
@@ -295,6 +297,7 @@ def get_company_filings(
     include_8k: bool = False,
     include_history: bool = False,
     include_registration: bool = False,
+    history_since: str | None = None,
 ) -> pd.DataFrame | None:
     """
     Get SEC filings (8-K, 10-K, 10-Q) for a company by CIK.
@@ -307,6 +310,8 @@ def get_company_filings(
             older filings beyond the 1000-entry `recent` block. Each extra file
             adds one HTTP call (or cache hit), so keep this off unless deep
             history is needed.
+        history_since: With `include_history`, skip history files whose filings all end before
+            this YYYY-MM-DD date.
 
     Returns:
         pd.DataFrame: DataFrame with filing information, ordered newest-first.
@@ -338,7 +343,7 @@ def get_company_filings(
     if include_history:
         for file_info in filings_meta.get("files") or []:
             name = file_info.get("name")
-            if not name:
+            if not name or (history_since and str(file_info.get("filingTo") or "9999") < history_since):
                 continue
             _ensure_submissions_history_registered(name)
             try:

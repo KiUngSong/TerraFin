@@ -246,8 +246,13 @@ Company fundamentals and valuation:
 - `GET /agent/api/sp500-dcf` — Full S&P 500 DCF valuation (scenarios, sensitivity, methods).
 - `GET /agent/api/valuation` — DCF (incl. turnaround mode), reverse DCF, relative valuation, Graham number.
 
-SEC filings and research:
+Filings (SEC, DART) and research:
 
+- `GET /agent/api/dart-filing-document` — DART report table of contents (sections + char counts) without the body.
+- `GET /agent/api/dart-filing-section` — Markdown body of one DART report section by title or slug.
+- `GET /agent/api/dart-filings` — List a Korean company's DART filings (periodic reports by default) with viewer links.
+- `GET /agent/api/dart-financial-statements` — XBRL statement rows from OpenDART, amounts in won as filed.
+- `GET /agent/api/filed-statements` — One quarter's consolidated statements as filed (SEC 10-Q or DART report), money in millions.
 - `GET /agent/api/sec-filing-document` — Filing table-of-contents (sections + char counts) without full body.
 - `GET /agent/api/sec-filing-section` — Verbatim markdown body of one filing section by slug.
 - `GET /agent/api/sec-filings` — List recent 10-K / 10-Q / 8-K filings and registration statements with EDGAR URLs.

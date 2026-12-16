@@ -31,6 +31,67 @@ If `sec_filing_section` raises with "section not found", the error message
 includes the 5 largest sections in the filing — pick the largest neighbor
 (10-K parsers often nest MD&A inside an oversized parent).
 
+### DART filings (Korea)
+
+The four DART tools need `OPENDART_API`; without it each returns a 503
+naming the variable.
+`ticker` is a 6-digit KRX stock code (`005930`, `005930.KS`) or an 8-digit
+DART corp code.
+
+1. `dart_filings(ticker, start_date, end_date, kind)` — filings newest first,
+   each with `rcept_no`, `report_nm`, `rcept_dt` and a DART viewer `url`.
+   `kind` defaults to `A` (periodic reports). `latestByReport["분기보고서"]`
+   gives the newest quarterly report (`반기보고서` half, `사업보고서` annual).
+2. `dart_filing_document(rcept_no, ticker)` — the report's table of contents, titles in Korean.
+3. `dart_filing_section(rcept_no, section, ticker)` — one section's markdown body,
+   sub-sections included. `section` is a TOC title or slug; a title several
+   sections share returns an error listing their slugs.
+
+   Pass `ticker` to check that `rcept_no` is one of the company's filings: a mismatch returns 422.
+4. `dart_financial_statements(ticker, year, report, fs_div, statement)` — XBRL
+   rows. `report` is `annual`, `half`, `q1` or `q3`. `fs_div` is `CFS` or `OFS`.
+
+```bash
+# None of the four has a client method — HTTP only.
+curl "$TF/agent/api/dart-filings?ticker=005930&start_date=2026-01-01&end_date=2026-12-31"
+# take .latestByReport["분기보고서"].rcept_no from that, then:
+curl "$TF/agent/api/dart-filing-document?rcept_no=$RCEPT"
+curl -G "$TF/agent/api/dart-filing-section" --data-urlencode "rcept_no=$RCEPT" --data-urlencode "section=2-1. 연결 재무상태표"
+curl "$TF/agent/api/dart-financial-statements?ticker=005930&year=2026&report=q3&fs_div=CFS&statement=IS"
+```
+
+Statement amounts are integers in won, not millions. They are raw XBRL, so a
+payment (dividends paid, capex) is a positive number on the cash-flow
+statement: read the sign from the account. For a quarter, `thstrm_amount` on
+the income statement is the 3-month figure and `thstrm_add_amount` is year to
+date. Tables inside a document keep the filing's own unit, often 백만원.
+
+### Statements as filed (one quarter)
+
+`filed_statements(ticker, period_end)` returns a quarter's consolidated
+income, balance and cash flow statements line by line, as the filing prints
+them. A US ticker reads its 10-Q from SEC EDGAR. A 6-digit KRX code reads its
+DART report and needs `OPENDART_API`.
+
+- Each line has the printed `label`, its XBRL `concept` (null when the filing
+  uses none), `value`, `total` and, for EPS or share counts, `unit`.
+- Money is in millions of `currency`. EPS is as printed.
+- Income is the three-month column. Balance is the period end.
+- Cash flow is the quarter alone: this filing's year to date less the previous
+  filing's, line by line. A line only the previous filing had comes back with
+  `previous_only: true`. `unmatched_prior` lists lines the previous filing lacks.
+- `period_end` is the filing's own period end, which for a US company is
+  `sec_filings`' `reportDate` (NVIDIA's fiscal quarters end on dates such as `2026-07-26`).
+  A 10-K or a fourth quarter raises.
+
+```bash
+curl "$TF/agent/api/filed-statements?ticker=NVDA&period_end=2026-07-26"
+curl "$TF/agent/api/filed-statements?ticker=005930&period_end=2026-09-30"
+```
+
+Use this instead of `financials` when the task needs the company's own line
+items rather than a normalized summary.
+
 ### Headlines / catalyst ("why now")
 
 Find the narrative around a move instead of inferring one.

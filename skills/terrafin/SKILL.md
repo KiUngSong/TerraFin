@@ -92,7 +92,8 @@ Required for HTTP-only / stateless agent calls: none. The stateless
 Optional, unlocks additional capabilities:
 
 - `FRED_API_KEY` — enables `/agent/api/economic` and `/agent/api/macro-focus` (FRED series).
-- `TERRAFIN_SEC_USER_AGENT` — required by SEC EDGAR (`/agent/api/sec-filings`, `/agent/api/sec-filing-document`, `/agent/api/sec-filing-section`). Format: `"Your Org Name contact@example.com"`.
+- `TERRAFIN_SEC_USER_AGENT` — required by SEC EDGAR (`/agent/api/sec-filings`, `/agent/api/sec-filing-document`, `/agent/api/sec-filing-section`, `/agent/api/filed-statements` for a US ticker). Format: `"Your Org Name contact@example.com"`.
+- `OPENDART_API` — OpenDART API key for Korean DART filings (`/agent/api/dart-filings`, `/agent/api/dart-filing-document`, `/agent/api/dart-filing-section`, `/agent/api/dart-financial-statements`, `/agent/api/filed-statements` for a KRX code).
 
 Required only for the **hosted TerraFin Agent runtime** (conversational
 UI at `/agent/*`, not the stateless `/agent/api/*` routes):
@@ -115,6 +116,8 @@ Prefer TerraFin over ad hoc scraping when you need:
 - **DCF / reverse DCF / S&P 500 DCF — forward and turnaround mode**
 - **historical FCF/share with 3yr-avg, latest-annual, and TTM candidates**
 - SEC 10-K / 10-Q filings (list, table-of-contents, section bodies)
+- Korean DART filings (list, table-of-contents, section bodies, XBRL statements)
+- one quarter's statements exactly as filed (SEC 10-Q or DART report): printed labels, signs and XBRL concepts
 - guru portfolio holdings (Buffett, Marks, Druckenmiller)
 - economic series
 - calendar events
@@ -240,7 +243,7 @@ Recipes live in reference files — read the one your task needs:
 - [references/tool-lookup.md](references/tool-lookup.md) — which tool fits a task, and what not to hand-roll (raw SEC fetches)
 - [references/market-and-indicators.md](references/market-and-indicators.md) — find what a series is called, macro/market history, snapshots, compare, calendar, patterns, similarity, LPPL, sentiment/breadth
 - [references/valuation.md](references/valuation.md) — DCF (forward + turnaround), reverse DCF, S&P 500 DCF, FCF history, beta, fundamentals
-- [references/filings-and-news.md](references/filings-and-news.md) — SEC filings, headlines, forward consensus, claim verification
+- [references/filings-and-news.md](references/filings-and-news.md) — SEC and DART filings, headlines, forward consensus, claim verification
 - [references/portfolio-and-session.md](references/portfolio-and-session.md) — guru portfolios, watchlist, top companies, current view, chart
 
 Start with `references/market-and-indicators.md` when you need a number and
@@ -290,6 +293,11 @@ Stateless data + analysis (each has a matching `/agent/api/*` HTTP route):
 - `sec_filings` — List recent 10-K / 10-Q / 8-K filings and registration statements with EDGAR URLs. `GET /agent/api/sec-filings`
 - `sec_filing_document` — Filing table-of-contents (sections + char counts) without full body. `GET /agent/api/sec-filing-document`
 - `sec_filing_section` — Verbatim markdown body of one filing section by slug. `GET /agent/api/sec-filing-section`
+- `dart_filings` — List a Korean company's DART filings (periodic reports by default) with viewer links. `GET /agent/api/dart-filings`
+- `dart_filing_document` — DART report table of contents (sections + char counts) without the body. `GET /agent/api/dart-filing-document`
+- `dart_filing_section` — Markdown body of one DART report section by title or slug. `GET /agent/api/dart-filing-section`
+- `dart_financial_statements` — XBRL statement rows from OpenDART, amounts in won as filed. `GET /agent/api/dart-financial-statements`
+- `filed_statements` — One quarter's consolidated statements as filed (SEC 10-Q or DART report), money in millions. `GET /agent/api/filed-statements`
 
 Hosted-runtime-only tools (require a live TerraFinAgentSession; not exposed as stateless HTTP routes):
 

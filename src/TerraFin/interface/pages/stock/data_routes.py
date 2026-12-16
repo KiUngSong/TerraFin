@@ -10,7 +10,10 @@ from TerraFin.analytics.analysis.fundamental.dcf.models import StockDCFOverrides
 from TerraFin.analytics.analysis.options.gamma_exposure import get_gex_payload
 from TerraFin.analytics.analysis.risk import estimate_beta_5y_monthly, estimate_beta_5y_monthly_adjusted
 from TerraFin.interface.pages.stock.payloads import (
+    FILING_CARD_YEARS,
     build_company_info_payload,
+    build_dart_filing_document_payload,
+    build_dart_filings_list_payload,
     build_earnings_payload,
     build_fcf_history_payload,
     build_filing_document_payload,
@@ -163,6 +166,31 @@ class FilingDocumentResponse(BaseModel):
     toc: list[TocEntry]
     charCount: int
     indexUrl: str
+    documentUrl: str
+
+
+class DartFilingRowResponse(BaseModel):
+    rceptNo: str
+    report: str
+    reportName: str
+    filingDate: str
+    period: str | None = None
+    documentUrl: str
+
+
+class DartFilingsListResponse(BaseModel):
+    ticker: str
+    corpName: str
+    reports: list[str]
+    filings: list[DartFilingRowResponse]
+
+
+class DartFilingDocumentResponse(BaseModel):
+    ticker: str
+    rceptNo: str
+    markdown: str
+    toc: list[TocEntry]
+    charCount: int
     documentUrl: str
 
 
@@ -379,8 +407,10 @@ def create_stock_data_router() -> APIRouter:
     def api_filings(
         ticker: str = Query(..., min_length=1),
         limit: int = Query(default=20, ge=1, le=100),
+        window: bool = Query(default=False),
     ):
-        return FilingsListResponse(**build_filings_list_payload(ticker, limit=limit))
+        years = FILING_CARD_YEARS if window else None
+        return FilingsListResponse(**build_filings_list_payload(ticker, limit=limit, years=years))
 
     @router.get(f"{STOCK_API_PREFIX}/filing-document", response_model=FilingDocumentResponse)
     def api_filing_document(
@@ -399,5 +429,16 @@ def create_stock_data_router() -> APIRouter:
                 include_images=includeImages,
             )
         )
+
+    @router.get(f"{STOCK_API_PREFIX}/dart-filings", response_model=DartFilingsListResponse)
+    def api_dart_filings(ticker: str = Query(..., min_length=1)):
+        return DartFilingsListResponse(**build_dart_filings_list_payload(ticker))
+
+    @router.get(f"{STOCK_API_PREFIX}/dart-filing-document", response_model=DartFilingDocumentResponse)
+    def api_dart_filing_document(
+        ticker: str = Query(..., min_length=1),
+        rceptNo: str = Query(..., min_length=1),
+    ):
+        return DartFilingDocumentResponse(**build_dart_filing_document_payload(ticker, rceptNo))
 
     return router

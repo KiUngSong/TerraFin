@@ -28,6 +28,14 @@ CACHE_TTL_REGISTRY: dict[str, int] = {
     "sec.parsed": 86_400,
     "sec.accession_index": 86_400,
     "sec.exhibit": 86_400,
+    "sec.filed_statements": 86_400,
+    # OpenDART (Korean filings)
+    "dart.corp_code": 7 * 86_400,
+    # New filings show within a quarter of a day.
+    "dart.list": 21_600,
+    "dart.statements": 86_400,
+    "dart.parsed": 86_400,
+    "dart.filed_statements": 86_400,
     # 13F guru holdings
     "portfolio": 7 * 86_400,
     # Private-source panels
@@ -140,6 +148,11 @@ def get_default_cache_policies() -> list[CachePolicy]:
             source="sec_filings.cache",
             mode="clear_only",
             interval_seconds=cache_config.interval_seconds_for("sec_filings"),
+        ),
+        CachePolicy(
+            source="dart_filings.cache",
+            mode="clear_only",
+            interval_seconds=cache_config.interval_seconds_for("dart_filings"),
         ),
         CachePolicy(
             source="estimates.cache",

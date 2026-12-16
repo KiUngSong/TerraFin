@@ -66,7 +66,8 @@ The background manager only controls registered sources. Today that means:
 | `fred.cache` | `clear_only` | 3 d | Invalidate FRED cache and refetch lazily |
 | `portfolio.cache` | `clear_only` | 3 d | Invalidate guru portfolio file cache and refetch lazily |
 | `ticker_info.cache` | `clear_only` | 12 h | Invalidate ticker info and earnings payloads and refetch lazily |
-| `sec_filings.cache` | `clear_only` | 30 d | Invalidate the SEC CIK map, submissions, accession indexes, 8-K exhibits and parsed filings |
+| `sec_filings.cache` | `clear_only` | 30 d | Invalidate the SEC CIK map, submissions, accession indexes, 8-K exhibits, parsed filings and filed statements |
+| `dart_filings.cache` | `clear_only` | 30 d | Invalidate the OpenDART corp-code map, filing lists, statements, parsed reports and filed statements |
 | `estimates.cache` | `clear_only` | 3 d | Drop cached estimates |
 | `news.cache` | `clear_only` | 1 d | Drop cached headline feeds |
 | `fred.observations.<SERIES>` | `refresh` | 6 h | One per FRED series the macro calendar reads, registered on first read |
@@ -199,6 +200,11 @@ Not every source has a fixture fallback.
 | FRED | `fred` | `{series_name}` | 7 d |
 | FRED macro release values | `fred` | `observations.{series_id}` | 6 h |
 | Guru holdings | `guru_holdings` | `{guru_name}` | 7 d |
+| OpenDART corp codes (listed companies) | `dart.corp_code` | `listed` | 7 d |
+| OpenDART filing lists | `dart.list` | `{corp_code}_{bgn_de}_{end_de}_{kind}`; an end of today is `latest`, and with no start too the whole span is `latest`; no kind is `all` | 6 h |
+| OpenDART XBRL statements | `dart.statements` | `{corp_code}_{year}_{reprt_code}_{fs_div}` | 1 d |
+| DART statements as filed | `dart.filed_statements` | `{corp_code}_{period_end}` | 1 d |
+| SEC 10-Q statements as filed | `sec.filed_statements` | `{ticker}_{period_end}` | 1 d |
 
 ### Specialized namespaces
 
@@ -260,6 +266,7 @@ Supported configuration keys:
 | `portfolio.cache` | `portfolio` | `TERRAFIN_CACHE_PORTFOLIO` |
 | `ticker_info.cache` | `ticker_info` | `TERRAFIN_CACHE_TICKER_INFO` |
 | `sec_filings.cache` | `sec_filings` | `TERRAFIN_CACHE_SEC_FILINGS` |
+| `dart_filings.cache` | `dart_filings` | `TERRAFIN_CACHE_DART_FILINGS` |
 | `estimates.cache` | `estimates` | `TERRAFIN_CACHE_ESTIMATES` |
 | `news.cache` | `news` | `TERRAFIN_CACHE_NEWS` |
 

@@ -32,6 +32,7 @@ def get_cache_manager() -> CacheManager:
 
 
 def _register_default_sources(manager: CacheManager) -> None:
+    from TerraFin.data.providers.corporate.filings.dart.filing import clear_dart_filings_cache
     from TerraFin.data.providers.corporate.filings.sec_edgar.filing import clear_sec_filings_cache
     from TerraFin.data.providers.corporate.filings.sec_edgar.holdings import clear_guru_holdings_cache
     from TerraFin.data.providers.corporate.news import clear_news_cache
@@ -45,6 +46,7 @@ def _register_default_sources(manager: CacheManager) -> None:
         "portfolio.cache": clear_guru_holdings_cache,
         "ticker_info.cache": clear_ticker_info_cache,
         "sec_filings.cache": clear_sec_filings_cache,
+        "dart_filings.cache": clear_dart_filings_cache,
         "estimates.cache": clear_estimates_cache,
         "news.cache": clear_news_cache,
     }

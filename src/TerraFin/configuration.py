@@ -22,6 +22,7 @@ DEFAULT_CACHE_INTERVALS = {
     "portfolio": 259200,
     "ticker_info": 43200,
     "sec_filings": 2592000,
+    "dart_filings": 2592000,
     # Prune intervals for the two file-cached namespaces. Both are longer than
     # the namespace TTL so a sweep reclaims disk without discarding fresh data.
     "estimates": 259200,
@@ -75,6 +76,11 @@ class SecEdgarConfig:
 
 
 @dataclass(frozen=True)
+class DartConfig:
+    api_key: str | None
+
+
+@dataclass(frozen=True)
 class FredConfig:
     api_key: str | None
 
@@ -93,6 +99,7 @@ class TerraFinConfig:
     private_access: PrivateAccessConfig
     watchlist: WatchlistConfig
     sec_edgar: SecEdgarConfig
+    dart: DartConfig
     fred: FredConfig
     cache: CacheConfig
 
@@ -170,6 +177,10 @@ def _load_sec_edgar_config(source: Mapping[str, str]) -> SecEdgarConfig:
     return SecEdgarConfig(user_agent=_normalized_optional(source, "TERRAFIN_SEC_USER_AGENT"))
 
 
+def _load_dart_config(source: Mapping[str, str]) -> DartConfig:
+    return DartConfig(api_key=_normalized_optional(source, "OPENDART_API"))
+
+
 def _load_fred_config(source: Mapping[str, str]) -> FredConfig:
     return FredConfig(api_key=_normalized_optional(source, "FRED_API_KEY"))
 
@@ -195,6 +206,7 @@ def load_terrafin_config(env: Mapping[str, str] | None = None) -> "TerraFinConfi
         private_access=_load_private_access_config(source),
         watchlist=_load_watchlist_config(source),
         sec_edgar=_load_sec_edgar_config(source),
+        dart=_load_dart_config(source),
         fred=_load_fred_config(source),
         cache=_load_cache_config(source),
     )
@@ -202,6 +214,7 @@ def load_terrafin_config(env: Mapping[str, str] | None = None) -> "TerraFinConfi
 
 __all__ = [
     "CacheConfig",
+    "DartConfig",
     "DEFAULT_CACHE_INTERVALS",
     "DEFAULT_WATCHLIST_COLLECTION",
     "DEFAULT_WATCHLIST_DATABASE",

@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 CAPABILITY_CATEGORIES: Mapping[str, str] = {
     "market_macro": "Market, macro and news",
     "fundamentals_valuation": "Company fundamentals and valuation",
-    "filings_research": "SEC filings and research",
+    "filings_research": "Filings (SEC, DART) and research",
     "sentiment_regime": "Sentiment, risk and market regime",
     "screening_patterns": "Screening and patterns",
     "portfolio_memory": "Portfolio and watchlist",
@@ -1060,6 +1060,98 @@ def build_default_capability_registry(
                 summary="Verbatim markdown body of one filing section by slug.",
                 http_route_path="/agent/api/sec-filing-section",
                 response_model_name="SecFilingSectionResponse",
+            ),
+            TerraFinCapability(
+                name="dart_filings",
+                category="filings_research",
+                description=(
+                    "List a Korean company's DART filings from OpenDART, newest first, with "
+                    "`rcept_no`, `report_nm`, `rcept_dt` and a DART viewer `url`. `ticker` takes a "
+                    "6-digit KRX stock code (005930 or 005930.KS) or an 8-digit DART corp code. "
+                    "`kind` defaults to 'A' (periodic reports: 사업보고서 annual, 반기보고서 half, "
+                    "분기보고서 quarterly). The range defaults to the last year; pass start_date / "
+                    "end_date (YYYY-MM-DD) for another. `latestByReport['분기보고서']` gives the newest "
+                    "filing of each report type. Pass its `rcept_no` to `dart_filing_document` and "
+                    "`dart_filing_section`. Needs the OPENDART_API key."
+                ),
+                handler=resolved_service.dart_filings,
+                focus_extractor=_focus_from_input_keys("ticker"),
+                summary="List a Korean company's DART filings (periodic reports by default) with viewer links.",
+                http_route_path="/agent/api/dart-filings",
+                response_model_name="DartFilingsListResponse",
+            ),
+            TerraFinCapability(
+                name="dart_filing_document",
+                category="filings_research",
+                description=(
+                    "Fetch the table of contents (section titles, slugs, levels and sizes) of a DART "
+                    "report by `rcept_no`, without the body. Titles come from the report's own "
+                    "structure, in Korean (e.g. 'II. 사업의 내용', '2-1. 연결 재무상태표', notes such as "
+                    "'27. 부문별 보고 (연결)'). Then read a section with `dart_filing_section`."
+                ),
+                handler=resolved_service.dart_filing_document,
+                focus_extractor=_focus_from_input_keys("ticker"),
+                backgroundable=True,
+                summary="DART report table of contents (sections + char counts) without the body.",
+                http_route_path="/agent/api/dart-filing-document",
+                response_model_name="DartFilingDocumentResponse",
+            ),
+            TerraFinCapability(
+                name="dart_filing_section",
+                category="filings_research",
+                description=(
+                    "Fetch the markdown body of one DART report section, sub-sections included. "
+                    "`section` takes a title or slug from `dart_filing_document`'s TOC; spacing and "
+                    "case are ignored, and a unique partial title also matches. A miss raises an error "
+                    "listing every title, so retry with one of them. Tables keep the filing's own "
+                    "units (often 백만원, millions of won). Quote the text verbatim when citing it."
+                ),
+                handler=resolved_service.dart_filing_section,
+                focus_extractor=_focus_from_input_keys("ticker"),
+                backgroundable=True,
+                summary="Markdown body of one DART report section by title or slug.",
+                http_route_path="/agent/api/dart-filing-section",
+                response_model_name="DartFilingSectionResponse",
+            ),
+            TerraFinCapability(
+                name="dart_financial_statements",
+                category="filings_research",
+                description=(
+                    "Fetch a Korean company's XBRL financial statements from OpenDART "
+                    "(fnlttSinglAcntAll): one row per account with `sj_div` (BS, IS, CIS, CF, SCE), "
+                    "`account_id`, `account_nm`, `thstrm_amount` (this period; for a quarter, the "
+                    "3-month amount on IS/CIS), `thstrm_add_amount` (year to date), and prior-period "
+                    "columns. Amounts are integers in won (KRW), not millions. Values are raw XBRL "
+                    "as filed: a payment such as dividends paid or capex is a positive number on CF, "
+                    "so read the sign from the account, not the value. `report` is annual, half, q1 "
+                    "or q3; `fs_div` is CFS (consolidated) or OFS (separate)."
+                ),
+                handler=resolved_service.dart_financial_statements,
+                focus_extractor=_focus_from_input_keys("ticker"),
+                summary="XBRL statement rows from OpenDART, amounts in won as filed.",
+                http_route_path="/agent/api/dart-financial-statements",
+                response_model_name="DartFinancialStatementsResponse",
+            ),
+            TerraFinCapability(
+                name="filed_statements",
+                category="filings_research",
+                description=(
+                    "One quarter's consolidated income, balance and cash flow statements exactly as the company "
+                    "filed them: a US ticker reads its 10-Q from SEC EDGAR, a 6-digit KRX code its DART report "
+                    "(needs OPENDART_API). Each line has the printed `label`, its XBRL `concept` (null when none), "
+                    "`value`, `total` (a subtotal or total line) and `unit` ('per_share' or 'shares'; absent for "
+                    "money). Money is in millions of `currency`; EPS is as printed. Income is the three-month "
+                    "column and balance the period end. Cash flow is the quarter alone: this filing's year to date "
+                    "less the previous filing's, line by line; a line only the previous filing had is marked "
+                    "`previous_only` and `unmatched_prior` lists lines with no prior match. `period_end` is the "
+                    "filing's period end (sec_filings' reportDate); a 10-K or fourth quarter raises."
+                ),
+                handler=resolved_service.filed_statements,
+                focus_extractor=_focus_from_input_keys("ticker"),
+                backgroundable=True,
+                summary="One quarter's consolidated statements as filed (SEC 10-Q or DART report), money in millions.",
+                http_route_path="/agent/api/filed-statements",
+                response_model_name="FiledStatementsResponse",
             ),
             TerraFinCapability(
                 name="deep_research",

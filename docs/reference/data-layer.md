@@ -265,6 +265,8 @@ In practice:
 | Credit and risk indicators | FRED and FRED-derived | `get("High Yield Spread")`, `get("Net Liquidity")` | HY spread, RRP, net liquidity, 18M forward rate spread, credit spread |
 | Corporate fundamentals | yfinance statement adapter | `get_corporate_data("AAPL")` | Returns a plain pandas frame |
 | SEC filings | SEC EDGAR | `get_sec_data(ticker, filing_type)`, `fetch_and_parse_filing(cik, accession, doc, form, include_images)` | Parses 10-K / 10-Q / 8-K, S-1 / F-1 and 424B HTML into markdown + TOC. A registration statement or prospectus is split at the sections its own linked index points to. `find_company(name)` finds a filer's CIK through EDGAR's entity search, including a company with no ticker yet. For 8-K (and 8-K/A), EX-99.x exhibits (earnings press release, CFO commentary) are fetched alongside the cover doc and appended as `## Exhibit 99.x — <label>` sections so the substantive content is reachable. Cached 30 days under the `sec.*` namespaces. |
+| Korean filings | OpenDART | `get_dart_filings(corp_code)`, `get_dart_document(rcept_no)`, `get_dart_statements(corp_code, year, report_code, fs_div)` in `data/providers/corporate/filings/dart/` | `resolve_corp` maps a 6-digit KRX stock code to a DART corp code through OpenDART's corp-code file. Report XML becomes markdown with a TOC from the report's own section titles. Statements are XBRL rows (`fnlttSinglAcntAll`) with amounts in won as filed. Needs `OPENDART_API`. Cached under the `dart.*` namespaces. |
+| Statements as filed | SEC EDGAR, OpenDART | `get_filed_statements(ticker, period_end)` in `data/providers/corporate/filings/filed.py` | One quarter's consolidated income, balance and cash flow lines with the printed labels, signs and order, and each line's XBRL concept. A US ticker reads its 10-Q (XBRL rendering pages, labels and signs from the printed document); a 6-digit KRX code reads its DART report XML, with concepts joined from `fnlttSinglAcntAll`. Cash flow is this filing's year to date less the previous filing's (`quarter_lines`, shared by both). Money in millions. Cached under `sec.filed_statements` and `dart.filed_statements`. |
 | Guru portfolios | SEC EDGAR 13F | `get_portfolio_data("Warren Buffett")` | Returns `PortfolioOutput` |
 | Private dashboard data | Private endpoint with fallbacks | dashboard and market-insights APIs | Watchlist, breadth, trailing-forward P/E spread, CAPE, calendar, fear/greed, top companies |
 | Macro events | FRED plus yfinance | calendar API | Fetched locally, but managed through the private-data cache lifecycle |
@@ -281,6 +283,9 @@ If `TERRAFIN_SEC_USER_AGENT` is missing:
 - TerraFin treats SEC-backed holdings as disabled.
 - The interface and agent API return explicit configuration errors instead of
   silently falling back to third-party proxies.
+
+If `OPENDART_API` is missing, every DART call raises `DartConfigurationError`
+naming the variable, and the agent API returns a 503 with code `dart_not_configured`.
 
 ### Private access
 
@@ -331,6 +336,7 @@ Configuration via env vars:
 | `TERRAFIN_PRIVATE_SOURCE_ACCESS_VALUE` | Header value used for authentication |
 | `TERRAFIN_PRIVATE_SOURCE_TIMEOUT_SECONDS` | HTTP timeout (default: 10) |
 | `TERRAFIN_SEC_USER_AGENT` | Required SEC EDGAR user-agent string for filings and 13F access |
+| `OPENDART_API` | OpenDART API key for Korean DART filings |
 | `TERRAFIN_MONGODB_URI` / `MONGODB_URI` | Optional MongoDB backend for watchlist write mode |
 
 Implementation lives under `data/providers/private_access/`.

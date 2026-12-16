@@ -27,6 +27,11 @@ allowed_capabilities:
   - sec_filings
   - sec_filing_document
   - sec_filing_section
+  - dart_filings
+  - dart_filing_document
+  - dart_filing_section
+  - dart_financial_statements
+  - filed_statements
   - current_view_context
 
 principles:
