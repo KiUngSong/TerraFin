@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useTerminalStore } from '../terminal/store';
-import { createChart, ColorType, PriceScaleMode, type UTCTimestamp } from 'lightweight-charts';
+import { createChart, ColorType, LineStyle, PriceScaleMode, type UTCTimestamp } from 'lightweight-charts';
 import { DEFAULT_PRICE_SCALE_MARGINS, FONT_FAMILY, type ChartScaleMargins } from './constants';
 import type { RangeId } from './constants';
 import type { CandlestickPoint, ChartPayload, ChartSeries, LinePoint } from './types';
@@ -36,12 +36,23 @@ interface ChartCanvasProps {
   onVisibleRangeChange?: (range: { from: string; to: string } | null) => void;
   showVolume?: boolean;
   onVolumeAvailableChange?: (available: boolean) => void;
+  showHighLow?: boolean;
+  onHighLowAvailableChange?: (available: boolean) => void;
 }
 
 const VOLUME_SERIES_KEY = '__volume_overlay__';
 const VOLUME_PRICE_SCALE_ID = 'volume';
 const VOLUME_UP_COLOR = 'rgba(38, 166, 154, 0.5)';
 const VOLUME_DOWN_COLOR = 'rgba(239, 83, 80, 0.5)';
+const HIGH_LINE_COLOR = '#ef5350';
+const LOW_LINE_COLOR = '#26a69a';
+// Caps the per-pan scan when the view is zoomed far out.
+const MAX_SCANNED_BARS = 20000;
+
+function formatChangePct(current: number, reference: number): string {
+  const pct = (current / reference - 1) * 100;
+  return `${pct >= 0 ? '+' : '-'}${Math.abs(pct).toFixed(1)}%`;
+}
 
 function toUtcSeconds(date: string): UTCTimestamp {
   return Math.floor(new Date(date).getTime() / 1000) as UTCTimestamp;
@@ -64,6 +75,8 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
   onVisibleRangeChange,
   showVolume = false,
   onVolumeAvailableChange,
+  showHighLow = false,
+  onHighLowAvailableChange,
 }) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<ReturnType<typeof createChart> | null>(null);
@@ -158,6 +171,19 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
   useEffect(() => {
     onVolumeAvailableChange?.(volumeAvailable);
   }, [volumeAvailable, onVolumeAvailableChange]);
+
+  // H/L needs one price series, so its high and low mean one thing.
+  const highLowSeries = useMemo(() => {
+    if (returnMode) return null;
+    const base = activeSeries.filter((series) => !series.indicator);
+    if (base.length !== 1) return null;
+    const only = base[0];
+    return only.seriesType === 'line' || only.seriesType === 'candlestick' ? only : null;
+  }, [activeSeries, returnMode]);
+  const highLowAvailable = highLowSeries != null;
+  useEffect(() => {
+    onHighLowAvailableChange?.(highLowAvailable);
+  }, [highLowAvailable, onHighLowAvailableChange]);
 
   const augmentedSeries = useMemo<ChartSeries[]>(() => {
     if (!showVolume || !volumeCandle || !volumeAvailable || returnMode) {
@@ -447,6 +473,76 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
     const computeReturns = createReturnsComputer(originalDataMapRef.current);
     computeReturnsRef.current = computeReturns;
   }, [seriesSpecs]);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    const seriesRef = highLowSeries ? seriesRefsByKeyRef.current.get(highLowSeries.id) : undefined;
+    if (!chart || !showHighLow || !seriesRef) return;
+
+    const lineOptions = (color: string) => ({
+      price: 0,
+      color,
+      lineWidth: 1,
+      lineStyle: LineStyle.Dashed,
+      axisLabelVisible: true,
+      axisLabelColor: color,
+      title: '',
+      lineVisible: false,
+    });
+    const highLine = seriesRef.createPriceLine(lineOptions(HIGH_LINE_COLOR));
+    const lowLine = seriesRef.createPriceLine(lineOptions(LOW_LINE_COLOR));
+    const timeScale = chart.timeScale();
+
+    // The rightmost visible bar stands in for the current price.
+    const update = () => {
+      const range = timeScale.getVisibleLogicalRange();
+      let high = -Infinity;
+      let low = Infinity;
+      let current: number | null = null;
+      if (range) {
+        const hi = Math.floor(range.to);
+        const lo = Math.max(0, Math.ceil(range.from), hi - MAX_SCANNED_BARS);
+        for (let i = hi; i >= lo; i -= 1) {
+          const bar = seriesRef.dataByIndex(i);
+          if (!bar) continue;
+          const close = bar.close ?? bar.value;
+          if (typeof close !== 'number') continue;
+          if (current == null) current = close;
+          high = Math.max(high, bar.high ?? close);
+          low = Math.min(low, bar.low ?? close);
+        }
+      }
+      if (current == null || !(high > 0) || !(low > 0)) {
+        highLine.applyOptions({ lineVisible: false, axisLabelVisible: false, title: '' });
+        lowLine.applyOptions({ lineVisible: false, axisLabelVisible: false, title: '' });
+        return;
+      }
+      highLine.applyOptions({
+        price: high,
+        lineVisible: true,
+        axisLabelVisible: true,
+        title: `High ${formatChangePct(current, high)}`,
+      });
+      lowLine.applyOptions({
+        price: low,
+        lineVisible: true,
+        axisLabelVisible: true,
+        title: `Low ${formatChangePct(current, low)}`,
+      });
+    };
+
+    update();
+    timeScale.subscribeVisibleLogicalRangeChange(update);
+    return () => {
+      timeScale.unsubscribeVisibleLogicalRangeChange(update);
+      try {
+        seriesRef.removePriceLine(highLine);
+        seriesRef.removePriceLine(lowLine);
+      } catch {
+        // The series may already be gone during chart teardown.
+      }
+    };
+  }, [highLowSeries, seriesSpecs, showHighLow]);
 
   useEffect(() => {
     if (!chartRef.current) return;

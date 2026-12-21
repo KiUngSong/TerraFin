@@ -28,6 +28,9 @@ interface BottomBarProps {
   volumeAvailable?: boolean;
   showVolume?: boolean;
   onShowVolumeChange?: (next: boolean) => void;
+  highLowAvailable?: boolean;
+  showHighLow?: boolean;
+  onShowHighLowChange?: (next: boolean) => void;
 }
 
 const SeriesTags: React.FC<{ tags: SeriesTag[]; onRemove: (name: string) => void; compact?: boolean }> = ({
@@ -181,12 +184,14 @@ const PriceScaleControls: React.FC<{
   );
 };
 
-const VolumeToggle: React.FC<{
+const ToolbarToggle: React.FC<{
+  label: string;
+  titles: { unavailable: string; on: string; off: string };
   available: boolean;
   active: boolean;
   onToggle: () => void;
   compact?: boolean;
-}> = ({ available, active, onToggle, compact = false }) => {
+}> = ({ label, titles, available, active, onToggle, compact = false }) => {
   const [hovered, setHovered] = useState(false);
   const buttonPadding = compact ? '4px 8px' : '6px 10px';
   const buttonFontSize = compact ? 'var(--tf-fs-xs)' : 'var(--tf-fs-base)';
@@ -201,11 +206,7 @@ const VolumeToggle: React.FC<{
         onClick={() => {
           if (!disabled) onToggle();
         }}
-        title={
-          disabled
-            ? 'Volume available only for a single candlestick chart'
-            : active ? 'Hide volume' : 'Show volume'
-        }
+        title={disabled ? titles.unavailable : active ? titles.on : titles.off}
         disabled={disabled}
         style={{
           fontFamily: FONT_FAMILY,
@@ -228,10 +229,22 @@ const VolumeToggle: React.FC<{
           whiteSpace: 'nowrap',
         }}
       >
-        Vol
+        {label}
       </button>
     </>
   );
+};
+
+const VOLUME_TITLES = {
+  unavailable: 'Volume available only for a single candlestick chart',
+  on: 'Hide volume',
+  off: 'Show volume',
+};
+
+const HIGH_LOW_TITLES = {
+  unavailable: 'High/low available only for a single price series',
+  on: 'Hide % from the visible high and low',
+  off: 'Show % from the visible high and low',
 };
 
 const BottomBar: React.FC<BottomBarProps> = ({
@@ -249,6 +262,9 @@ const BottomBar: React.FC<BottomBarProps> = ({
   volumeAvailable = false,
   showVolume = false,
   onShowVolumeChange,
+  highLowAvailable = false,
+  showHighLow = false,
+  onShowHighLowChange,
 }) => {
   if (compact) {
     const compactRowStyle: React.CSSProperties = {
@@ -297,8 +313,20 @@ const BottomBar: React.FC<BottomBarProps> = ({
 
           {!isEmpty ? (
             <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
+              {onShowHighLowChange ? (
+                <ToolbarToggle
+                  label="H/L"
+                  titles={HIGH_LOW_TITLES}
+                  available={highLowAvailable}
+                  active={showHighLow}
+                  onToggle={() => onShowHighLowChange(!showHighLow)}
+                  compact
+                />
+              ) : null}
               {onShowVolumeChange ? (
-                <VolumeToggle
+                <ToolbarToggle
+                  label="Vol"
+                  titles={VOLUME_TITLES}
                   available={volumeAvailable}
                   active={showVolume}
                   onToggle={() => onShowVolumeChange(!showVolume)}
@@ -330,8 +358,19 @@ const BottomBar: React.FC<BottomBarProps> = ({
         <SeriesTags tags={seriesTags} onRemove={onRemoveTag} />
         {!isEmpty ? (
           <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            {onShowHighLowChange ? (
+              <ToolbarToggle
+                label="H/L"
+                titles={HIGH_LOW_TITLES}
+                available={highLowAvailable}
+                active={showHighLow}
+                onToggle={() => onShowHighLowChange(!showHighLow)}
+              />
+            ) : null}
             {onShowVolumeChange ? (
-              <VolumeToggle
+              <ToolbarToggle
+                label="Vol"
+                titles={VOLUME_TITLES}
                 available={volumeAvailable}
                 active={showVolume}
                 onToggle={() => onShowVolumeChange(!showVolume)}
