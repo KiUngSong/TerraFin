@@ -25,6 +25,8 @@ class MarketIndicator:
     get_data: Callable = get_yf_data  # function to get data
     get_recent_history: Callable | None = None
     get_full_history_backfill: Callable | None = None
+    # Weekly and longer charts average the period instead of taking its last value.
+    period_mean: bool = False
 
 
 def _frame_bounds(frame: TimeSeriesDataFrame) -> tuple[str | None, str | None]:
@@ -240,8 +242,18 @@ def _private_backfill(key: str, loaded_start: str | None) -> HistoryChunk:
     return get_private_series_full_history_backfill(PRIVATE_SERIES[key], loaded_start=loaded_start)
 
 
-def _fetch_fear_greed(_key: str):
-    return _private_frame("fear_greed")
+def _private_indicator(series: str, *, key: str, description: str, period_mean: bool = False) -> MarketIndicator:
+    """A chartable indicator served from the ``PRIVATE_SERIES`` entry *series*."""
+    return MarketIndicator(
+        description=description,
+        key=key,
+        get_data=lambda _key: _private_frame(series),
+        get_recent_history=lambda _key, *, period="3y", force_refresh=False: _private_recent(
+            series, period, force_refresh
+        ),
+        get_full_history_backfill=lambda _key, *, loaded_start=None: _private_backfill(series, loaded_start),
+        period_mean=period_mean,
+    )
 
 
 def _drop_non_session_rows(chunk, label: str):
@@ -301,23 +313,6 @@ def _fetch_net_breadth(_key: str):
     return _drop_non_session_rows(_private_frame("net_breadth"), "net_breadth")
 
 
-def _fetch_cape(_key: str):
-    return _private_frame("cape")
-
-
-def _fetch_trailing_forward_pe(_key: str):
-    return _private_frame("trailing_forward_pe")
-
-
-def _fear_greed_recent_history(_key: str, *, period: str = "3y",
-                          force_refresh: bool = False) -> HistoryChunk:
-    return _private_recent("fear_greed", period, force_refresh)
-
-
-def _fear_greed_full_history_backfill(_key: str, *, loaded_start: str | None = None) -> HistoryChunk:
-    return _private_backfill("fear_greed", loaded_start)
-
-
 def _net_breadth_recent_history(_key: str, *, period: str = "3y",
                           force_refresh: bool = False) -> HistoryChunk:
     return _drop_non_session_rows(_private_recent("net_breadth", period, force_refresh),
@@ -327,37 +322,6 @@ def _net_breadth_recent_history(_key: str, *, period: str = "3y",
 def _net_breadth_full_history_backfill(_key: str, *, loaded_start: str | None = None) -> HistoryChunk:
     return _drop_non_session_rows(_private_backfill("net_breadth", loaded_start),
                                   "net_breadth backfill")
-
-
-def _cape_recent_history(_key: str, *, period: str = "3y",
-                          force_refresh: bool = False) -> HistoryChunk:
-    return _private_recent("cape", period, force_refresh)
-
-
-def _cape_full_history_backfill(_key: str, *, loaded_start: str | None = None) -> HistoryChunk:
-    return _private_backfill("cape", loaded_start)
-
-
-def _trailing_forward_pe_recent_history(_key: str, *, period: str = "3y",
-                          force_refresh: bool = False) -> HistoryChunk:
-    return _private_recent("trailing_forward_pe", period, force_refresh)
-
-
-def _trailing_forward_pe_full_history_backfill(_key: str, *, loaded_start: str | None = None) -> HistoryChunk:
-    return _private_backfill("trailing_forward_pe", loaded_start)
-
-
-def _fetch_dspx(_key: str):
-    return _private_frame("dspx")
-
-
-def _dspx_recent_history(_key: str, *, period: str = "3y",
-                          force_refresh: bool = False) -> HistoryChunk:
-    return _private_recent("dspx", period, force_refresh)
-
-
-def _dspx_full_history_backfill(_key: str, *, loaded_start: str | None = None) -> HistoryChunk:
-    return _private_backfill("dspx", loaded_start)
 
 
 def _spx_gex_frame() -> TimeSeriesDataFrame:
@@ -430,12 +394,10 @@ MARKET_INDICATOR_REGISTRY = {
     "Treasury-10Y": MarketIndicator(description="Treasury-10Y", key="^TNX"),
     "Treasury-30Y": MarketIndicator(description="Treasury-30Y", key="^TYX"),
     "MOVE": MarketIndicator(description="MOVE: ICE BofA MOVE Index (bond market implied volatility)", key="^MOVE"),
-    "Dispersion Index": MarketIndicator(
-        description="DSPX: Cboe S&P 500 Dispersion Index. Expected 30-day idiosyncratic dispersion from SPX and constituent options.",
+    "Dispersion Index": _private_indicator(
+        "dspx",
         key="dspx",
-        get_data=_fetch_dspx,
-        get_recent_history=_dspx_recent_history,
-        get_full_history_backfill=_dspx_full_history_backfill,
+        description="DSPX: Cboe S&P 500 Dispersion Index. Expected 30-day idiosyncratic dispersion from SPX and constituent options.",
     ),
     "Vol Regime": MarketIndicator(
         description="VIX 6-month percentile rank (0-100). Calm below 20 and elevated above 80.",
@@ -451,33 +413,34 @@ MARKET_INDICATOR_REGISTRY = {
         get_recent_history=_vvix_vix_ratio_recent_history,
         get_full_history_backfill=_vvix_vix_ratio_full_history_backfill,
     ),
-    "Fear & Greed": MarketIndicator(
-        description="CNN Fear & Greed Index (0-100)",
+    "Fear & Greed": _private_indicator(
+        "fear_greed",
         key="fear-greed",
-        get_data=_fetch_fear_greed,
-        get_recent_history=_fear_greed_recent_history,
-        get_full_history_backfill=_fear_greed_full_history_backfill,
+        description="CNN Fear & Greed Index (0-100)",
     ),
     "Net Breadth": MarketIndicator(
-        description="Share of S&P 500 members closing up. Above 55% = broad advance; below 45% = broad decline.",
+        description="Share of S&P 500 members closing up. Above 55% = broad advance; below 45% = broad decline. Weekly and longer views show the average.",
         key="net-breadth",
         get_data=_fetch_net_breadth,
         get_recent_history=_net_breadth_recent_history,
         get_full_history_backfill=_net_breadth_full_history_backfill,
+        period_mean=True,
     ),
-    "CAPE": MarketIndicator(
-        description="CAPE (Shiller PE10): cyclically adjusted price-to-earnings ratio.",
+    "52-Week Highs": _private_indicator(
+        "new_highs",
+        key="new-highs",
+        description="Number of S&P 500 members setting a 52-week high each session. Weekly and longer views show the average.",
+        period_mean=True,
+    ),
+    "CAPE": _private_indicator(
+        "cape",
         key="cape",
-        get_data=_fetch_cape,
-        get_recent_history=_cape_recent_history,
-        get_full_history_backfill=_cape_full_history_backfill,
+        description="CAPE (Shiller PE10): cyclically adjusted price-to-earnings ratio.",
     ),
-    "Trailing-Forward P/E Spread": MarketIndicator(
-        description="S&P 500 median of trailing minus forward P/E. Higher = more growth priced in; below 0 = earnings expected to fall.",
+    "Trailing-Forward P/E Spread": _private_indicator(
+        "trailing_forward_pe",
         key="trailing-forward-pe-spread",
-        get_data=_fetch_trailing_forward_pe,
-        get_recent_history=_trailing_forward_pe_recent_history,
-        get_full_history_backfill=_trailing_forward_pe_full_history_backfill,
+        description="S&P 500 median of trailing minus forward P/E. Higher = more growth priced in; below 0 = earnings expected to fall.",
     ),
     "SPX GEX": MarketIndicator(
         description="SPX Gamma Exposure (SqueezeMetrics, 2011–present). Negative = short gamma; dealers amplify moves.",

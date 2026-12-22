@@ -261,9 +261,10 @@ Sentiment, risk and market regime:
 
 - `GET /agent/api/fear-greed` — CNN Fear & Greed index — score, rating, history.
 - `GET /agent/api/lppl` — LPPL bubble analysis (super-exponential growth + log-periodic oscillation detection).
-- `GET /agent/api/market-breadth` — Standalone market-breadth metrics (% advancing, new highs, etc.).
+- `GET /agent/api/market-breadth` — Market breadth: % advancing and S&P 500 52-week highs (private API).
 - `GET /agent/api/market-regime` — Market regime classification with confidence and signals.
 - `GET /agent/api/risk-profile` — Statistical risk profile (tail risk, convexity, vol regime, drawdown).
+- `GET /agent/api/sector-strength` — Sector and sub-sector ETF strength: vol-adjusted returns by window, RSI(14) (public yfinance prices).
 - `GET /agent/api/trailing-forward-pe` — S&P 500 trailing vs forward P/E spread (history + summary).
 
 Screening and patterns:

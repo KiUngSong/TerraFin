@@ -78,9 +78,10 @@ Capabilities behind a feature flag are not listed here.
 | --- | --- | --- |
 | `lppl_analysis` | LPPL bubble analysis (super-exponential growth + log-periodic oscillation detection). | `GET /agent/api/lppl`, `terrafin-agent lppl` |
 | `fear_greed` | CNN Fear & Greed index — score, rating, history. | `GET /agent/api/fear-greed` |
+| `sector_strength` | Sector and sub-sector ETF strength: vol-adjusted returns by window, RSI(14) (public yfinance prices). | `GET /agent/api/sector-strength` |
 | `market_regime` | Market regime classification with confidence and signals. | `GET /agent/api/market-regime` |
 | `trailing_forward_pe` | S&P 500 trailing vs forward P/E spread (history + summary). | `GET /agent/api/trailing-forward-pe` |
-| `market_breadth` | Standalone market-breadth metrics (% advancing, new highs, etc.). | `GET /agent/api/market-breadth` |
+| `market_breadth` | Market breadth: % advancing and S&P 500 52-week highs (private API). | `GET /agent/api/market-breadth` |
 | `risk_profile` | Statistical risk profile (tail risk, convexity, vol regime, drawdown). | `GET /agent/api/risk-profile` |
 
 ## Screening and patterns

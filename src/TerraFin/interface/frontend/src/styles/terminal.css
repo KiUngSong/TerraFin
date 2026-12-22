@@ -46,6 +46,63 @@
   box-sizing: border-box;
 }
 
+.tf-pane--collapsed {
+  align-self: start;
+  height: auto;
+  min-height: 0;
+}
+
+.tf-pane--collapsed .tf-pane__content {
+  display: none;
+}
+
+.tf-pane__header--toggle {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  cursor: pointer;
+}
+
+.tf-pane--collapsed .tf-pane__header {
+  border-bottom: 0;
+  border-radius: inherit;
+}
+
+.tf-pane__chevron {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px 0;
+  flex-shrink: 0;
+  border: 1px solid var(--tf-border);
+  border-radius: var(--tf-radius);
+  color: var(--tf-text);
+}
+
+.tf-pane:not(.tf-pane--collapsed) > .tf-pane__header .tf-pane__chevron svg {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+  .tf-pane__header--toggle:hover {
+    background: var(--tf-bg-elevated);
+  }
+
+  .tf-pane__header--toggle:hover .tf-pane__chevron {
+    border-color: var(--tf-amber);
+    color: var(--tf-amber);
+  }
+}
+
+.tf-pane__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .tf-pane__header {
   display: flex;
   align-items: center;
@@ -1772,6 +1829,7 @@ body {
     gap: 2px;
   }
   .tf-pane__header { align-items: flex-start; }
+  .tf-pane__header--toggle .tf-pane__subtitle { max-width: 100%; white-space: normal; }
 
   /* Touch tap targets — chrome buttons render ~24px on desktop; bump to ~40px
      on mobile so they're tappable. min-height + the elements' own flex centering

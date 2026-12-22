@@ -306,6 +306,29 @@ positioning.
 | `GET` | `/market-insights/api/investor-positioning/holdings` | Guru portfolio (`?guru=`, optional `?filing_date=`) |
 | `GET` | `/market-insights/api/investor-positioning/history` | Filing index for period dropdown (`?guru=`) |
 | `GET` | `/market-insights/api/top-companies` | Private-source top-companies snapshot |
+| `GET` | `/market-insights/api/sector-strength` | Volatility-adjusted scores and RSI(14) for SPY, the 11 sector ETFs and their sub-sector ETFs |
+| `GET` | `/market-insights/api/new-highs` | Private-source S&P 500 52-week highs by session and GICS sector |
+
+### Sector Strength
+
+One table compares the 11 sector ETFs with the S&P 500, from 1W to 5Y.
+
+- Each cell is the ETF's return ÷ annualized realized volatility, minus SPY's in the
+  same window: green is ahead, red is behind. Its tooltip shows both scores.
+- A window header sorts by that window. A sector row opens its sub-sector ETFs.
+
+### 52-Week Highs
+
+This card sits beside Sector Strength and hides when the private source has no counts.
+
+- The bars show new highs per day over the last 60 sessions, with the 1-year average dashed.
+  If that history fails to load, they show the last five sessions and no average.
+- The list names the stocks behind the last five sessions, by sector.
+
+### Foldable sections
+
+Every section below the macro chart and top companies folds to its header. All
+but Sector Strength and 52-Week Highs start folded, and the browser remembers each choice.
 
 ### SPX Gamma Exposure
 

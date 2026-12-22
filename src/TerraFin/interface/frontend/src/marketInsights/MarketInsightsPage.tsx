@@ -7,6 +7,8 @@ import SpxGexSnapshotCard from '../terminal/widgets/SpxGexSnapshotCard';
 import { useGex } from '../stock/useStockData';
 import MacroFocusPanel from './components/MacroFocusPanel';
 import MarketVoicesSection from './components/MarketVoicesSection';
+import NewHighsSection from './components/NewHighsSection';
+import SectorStrengthSection from './components/SectorStrengthSection';
 
 // Page reflows earlier than the shared tablet breakpoint (1023) because the
 // sidebar + macro chart + top-companies grid become cramped well above that.
@@ -261,9 +263,18 @@ const MarketInsightsPage: React.FC = () => {
           </div>
         </div>
 
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+          <SectorStrengthSection />
+          <NewHighsSection />
+        </div>
+
         <MarketVoicesSection />
 
-        <InsightCard title="Investor Positioning" subtitle="Guru portfolio concentration and top holdings.">
+        <InsightCard
+          title="Investor Positioning"
+          subtitle="Guru portfolio concentration and top holdings."
+          collapseKey="insights-investor-positioning"
+        >
           <div style={{ display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <label htmlFor="guru-selector" style={{ fontSize: 'var(--tf-fs-base)', color: 'var(--tf-text)', fontWeight: 600 }}>
@@ -430,6 +441,7 @@ const MarketInsightsPage: React.FC = () => {
 
           <InsightCard
             title="S&P 500 DCF"
+            collapseKey="insights-sp500-dcf"
             subtitle="Year-end target valuation range for the S&P 500."
             fillContent
             allowOverflow

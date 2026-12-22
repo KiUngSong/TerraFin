@@ -73,6 +73,7 @@ _FORCE_REFRESH_INDIRECT_MARKET_INDICATORS = frozenset(
         "VVIX/VIX Ratio",
         "Fear & Greed",
         "Net Breadth",
+        "52-Week Highs",
         "CAPE",
         "Trailing-Forward P/E Spread",
         "SPX GEX",
@@ -460,7 +461,7 @@ class TerraFinAgentService:
         snapshots where the TTL may be hiding a freshly-closed bar.
         Default ``False`` keeps the cache hot to avoid hammering
         upstream. NOTE: composite/private indicators (Vol Regime,
-        VVIX/VIX Ratio, Fear & Greed, Net Breadth, CAPE,
+        VVIX/VIX Ratio, Fear & Greed, Net Breadth, 52-Week Highs, CAPE,
         Trailing-Forward P/E Spread, SPX GEX) ignore ``force_refresh``
         today; an INFO log is emitted when it's set for one of those.
         """
@@ -1249,6 +1250,20 @@ class TerraFinAgentService:
             ),
         }
 
+    def sector_strength(self) -> dict[str, Any]:
+        """Sector and sub-sector relative strength — matches `/market-insights/api/sector-strength`."""
+        from TerraFin.interface.pages.market_insights.sector_strength import build_sector_strength_payload
+
+        return {
+            **build_sector_strength_payload(),
+            "processing": _full_processing(
+                requested_depth="full",
+                source_version="sector-strength",
+                view=None,
+                frame=None,
+            ),
+        }
+
     def fcf_history(self, ticker: str, years: int = 10) -> dict[str, Any]:
         """FCF history candidates — matches `/agent/api/fcf-history`."""
         from TerraFin.interface.pages.stock.payloads import build_fcf_history_payload
@@ -1356,6 +1371,7 @@ class TerraFinAgentService:
         metrics = self._data_factory.get_panel_data("market_breadth")
         return {
             "metrics": list(metrics),
+            "newHighs": self._data_factory.get_panel_data("new_highs"),
             "processing": _full_processing(
                 requested_depth="full",
                 source_version="market-breadth",

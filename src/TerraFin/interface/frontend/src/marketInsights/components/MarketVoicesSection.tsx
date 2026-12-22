@@ -56,6 +56,7 @@ const MarketVoicesSection: React.FC = () => {
   return (
     <InsightCard
       title="Market Voices"
+      collapseKey="insights-market-voices"
       subtitle="Each strategist's latest market read, in their own words — dated, no forecasts implied."
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

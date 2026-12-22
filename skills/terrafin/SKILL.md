@@ -282,9 +282,10 @@ Stateless data + analysis (each has a matching `/agent/api/*` HTTP route):
 - `fcf_history` — FCF history + 3yr-avg / latest-annual / TTM candidates. `GET /agent/api/fcf-history`
 - `similarity_search` — Chart-pattern similarity search across a stock universe. `GET /agent/api/similarity-search`
 - `top_companies` — Top companies by market cap (private API or yfinance fallback). `GET /agent/api/top-companies`
+- `sector_strength` — Sector and sub-sector ETF strength: vol-adjusted returns by window, RSI(14) (public yfinance prices). `GET /agent/api/sector-strength`
 - `market_regime` — Market regime classification with confidence and signals. `GET /agent/api/market-regime`
 - `trailing_forward_pe` — S&P 500 trailing vs forward P/E spread (history + summary). `GET /agent/api/trailing-forward-pe`
-- `market_breadth` — Standalone market-breadth metrics (% advancing, new highs, etc.). `GET /agent/api/market-breadth`
+- `market_breadth` — Market breadth: % advancing and S&P 500 52-week highs (private API). `GET /agent/api/market-breadth`
 - `watchlist` — The user's current watchlist (read-only). `GET /agent/api/watchlist`
 - `fundamental_screen` — Fundamental quality and moat screen for a ticker. `GET /agent/api/fundamental-screen`
 - `growth_series` — Revenue and EPS YoY growth series for a ticker. `GET /agent/api/growth-series`

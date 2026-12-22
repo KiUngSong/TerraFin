@@ -20,6 +20,13 @@ PRIVATE_SERIES: dict[str, PrivateSeriesSpec] = {
         history_cache_namespace="private_net_breadth_history",
         session_dated=True,
     ),
+    "new_highs": PrivateSeriesSpec(
+        key="new-highs",
+        display_name="52-Week Highs",
+        history_cache_namespace="private_new_highs_history",
+        current_cache_namespace="private_new_highs_current",
+        session_dated=True,
+    ),
     "trailing_forward_pe": PrivateSeriesSpec(
         key="trailing-forward-pe-spread",
         display_name="Trailing-Forward P/E Spread",

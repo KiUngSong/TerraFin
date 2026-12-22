@@ -80,6 +80,7 @@ Representative routes include:
 - top-company payloads
 - S&P 500 DCF payloads
 - market-regime and macro widgets
+- sector strength and S&P 500 52-week highs
 
 ## Stock Analysis
 

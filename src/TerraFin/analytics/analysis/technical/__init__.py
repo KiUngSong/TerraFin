@@ -12,4 +12,4 @@ from .rsi import rsi, rsi_wilder
 from .spectral import amplitude_phase, dominant_cycles, power_spectrum, spectral_filter, spectrogram
 from .trend_signal import trend_signal, trend_signal_composite
 from .vol_regime import percentile_rank, vol_regime
-from .volatility import range_vol, range_volatility, realized_vol, realized_volatility
+from .volatility import range_vol, range_volatility, realized_vol, realized_volatility, vol_adjusted_return

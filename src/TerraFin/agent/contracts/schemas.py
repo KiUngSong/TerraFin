@@ -349,6 +349,10 @@ class MarketBreadthResponse(_PermissiveResponse):
     pass
 
 
+class SectorStrengthResponse(_PermissiveResponse):
+    asOf: str | None = None
+
+
 class WatchlistResponse(_PermissiveResponse):
     pass
 

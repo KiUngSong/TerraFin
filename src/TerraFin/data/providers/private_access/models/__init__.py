@@ -1,6 +1,9 @@
 from .breadth import (
     BreadthMetric,
     MarketBreadthResponse,
+    NewHighsDay,
+    NewHighsGroup,
+    NewHighsResponse,
     TrailingForwardPeHistoryPoint,
     TrailingForwardPeSpreadResponse,
 )
@@ -14,6 +17,9 @@ __all__ = [
     "WatchlistSnapshotResponse",
     "BreadthMetric",
     "MarketBreadthResponse",
+    "NewHighsDay",
+    "NewHighsGroup",
+    "NewHighsResponse",
     "TrailingForwardPeHistoryPoint",
     "TrailingForwardPeSpreadResponse",
     "CalendarEvent",

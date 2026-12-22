@@ -71,6 +71,8 @@ class _FakeDataFactory:
     def get_panel_data(self, name: str):
         if name == "market_breadth":
             return [{"label": "Advancers", "value": "320", "tone": "#047857"}]
+        if name == "new_highs":
+            return {"asOf": None, "basketSize": 0, "days": [], "sectors": []}
         if name == "fear_greed":
             return {
                 "score": 42,

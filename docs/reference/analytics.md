@@ -45,6 +45,7 @@ Most technical functions:
 | `moving_average` | `analytics/analysis/technical/ma.py` | `moving_average(closes, window)` | `(offset, values)` — offset = window - 1 |
 | `bollinger_bands` | `analytics/analysis/technical/bollinger.py` | `bollinger_bands(closes, window=20, num_std=2.0)` | `(offset, upper, lower)` — offset = window - 1 |
 | `realized_vol` | `analytics/analysis/technical/volatility.py` | `realized_vol(closes, window=21)` | `(offset, values)` — annualized, offset = window |
+| `vol_adjusted_return` | `analytics/analysis/technical/volatility.py` | `vol_adjusted_return(closes, window)` | `float \| None` — window return ÷ its annualized realized volatility |
 | `range_vol` | `analytics/analysis/technical/volatility.py` | `range_vol(highs, lows, window=20)` | `(offset, values)` — Parkinson's, offset = window - 1 |
 | `trend_signal` | `analytics/analysis/technical/trend_signal.py` | `trend_signal(closes, window=126, distribution="normal", df=5)` | `(offset, values)` — Delta-Straddle signal in [-1, +1], offset = window + 1 |
 | `trend_signal_composite` | `analytics/analysis/technical/trend_signal.py` | `trend_signal_composite(closes, windows=[32,64,126,252,504])` | `(offset, values)` — multi-timeframe averaged signal in [-1, +1] |

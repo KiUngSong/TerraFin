@@ -198,7 +198,11 @@ def build_default_capability_registry(
             TerraFinCapability(
                 name="market_data",
                 category="market_macro",
-                description="Fetch chart-ready market data for a single asset.",
+                description=(
+                    "Fetch chart-ready market data for a single asset. Weekly and longer views "
+                    "average 52-Week Highs, Net Breadth and NBER Recession Indicator over the "
+                    "period. Other line series keep the period's last value."
+                ),
                 handler=resolved_service.market_data,
                 focus_extractor=_focus_from_input_keys("name"),
                 backgroundable=True,
@@ -619,6 +623,24 @@ def build_default_capability_registry(
                 response_model_name="TopCompaniesResponse",
             ),
             TerraFinCapability(
+                name="sector_strength",
+                category="sentiment_regime",
+                description=(
+                    "Rank the 11 S&P 500 sector ETFs and their sub-sector ETFs (semis, "
+                    "banks, gold miners, ...) by volatility-adjusted return — same data as "
+                    "`/market-insights/api/sector-strength`. Each score is the return over "
+                    "1W/1M/3M/6M/1Y/3Y/5Y divided by the annualized realized volatility "
+                    "over that window; also returns each ETF's 14-day Wilder RSI. A window "
+                    "longer than an ETF's history is null. Use for sector rotation and "
+                    "relative-strength questions."
+                ),
+                handler=resolved_service.sector_strength,
+                backgroundable=True,
+                summary="Sector and sub-sector ETF strength: vol-adjusted returns by window, RSI(14) (public yfinance prices).",
+                http_route_path="/agent/api/sector-strength",
+                response_model_name="SectorStrengthResponse",
+            ),
+            TerraFinCapability(
                 name="market_regime",
                 category="sentiment_regime",
                 description=(
@@ -651,10 +673,13 @@ def build_default_capability_registry(
                     "Fetch standalone market-breadth metrics — same data as the "
                     "MarketBreadthCard widget. Was previously bundled inside "
                     "`market_snapshot`; use this capability when the question is "
-                    "about whole-market state rather than a single ticker."
+                    "about whole-market state rather than a single ticker. "
+                    "`newHighs` counts S&P 500 members that set a 52-week high: `days` per "
+                    "session for the last five, `sectors` over all five by GICS sector "
+                    "and sub-industry, with the tickers."
                 ),
                 handler=resolved_service.market_breadth,
-                summary="Standalone market-breadth metrics (% advancing, new highs, etc.).",
+                summary="Market breadth: % advancing and S&P 500 52-week highs (private API).",
                 http_route_path="/agent/api/market-breadth",
                 response_model_name="MarketBreadthResponse",
             ),

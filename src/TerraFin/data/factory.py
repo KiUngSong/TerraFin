@@ -38,6 +38,7 @@ from .providers.private_access.panels import (
     SRC_BREADTH,
     SRC_CAPE,
     SRC_FEAR_GREED,
+    SRC_NEW_HIGHS,
     SRC_PE_SPREAD,
     SRC_TOP_COMPANIES,
     clear_panel_caches,
@@ -365,6 +366,7 @@ class DataFactory:
 
     _PANEL_NAME_TO_SOURCE: dict[str, str] = {
         "market_breadth": SRC_BREADTH,
+        "new_highs": SRC_NEW_HIGHS,
         "trailing_forward_pe": SRC_PE_SPREAD,
         "cape": SRC_CAPE,
         "fear_greed": SRC_FEAR_GREED,

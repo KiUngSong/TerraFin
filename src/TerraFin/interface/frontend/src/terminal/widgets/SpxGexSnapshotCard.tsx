@@ -19,6 +19,7 @@ const SpxGexSnapshotCard: React.FC<Props> = ({ data, loading, error }) => {
       subtitle="CBOE delayed options · 15–20 min"
       meta={<SourceTag source="cboe" />}
       paneId="pane-spx-gex-snapshot"
+      collapseKey="insights-spx-gex"
     >
       <GexPanel payload={data} loading={false} error={error} />
     </TerminalPane>

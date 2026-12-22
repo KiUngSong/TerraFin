@@ -113,6 +113,14 @@ original data.
 source payload for the selected timeframe. The transformed payload becomes the
 display payload for the current session.
 
+Weekly, monthly and yearly points are built per series:
+
+- Candles keep the first open, highest high, lowest low, last close and total volume.
+- A line keeps the period's last value, which suits a level such as a yield or CAPE.
+- A line whose registry entry sets `period_mean=True` shows the period's average. Set it
+  for a count or share measured fresh each day, such as `52-Week Highs` or `Net Breadth`.
+- Bands show the average of each layer.
+
 ### E. Indicator overlays
 
 If the transformed payload contains exactly one candlestick series, TerraFin

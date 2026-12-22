@@ -268,7 +268,7 @@ In practice:
 | Korean filings | OpenDART | `get_dart_filings(corp_code)`, `get_dart_document(rcept_no)`, `get_dart_statements(corp_code, year, report_code, fs_div)` in `data/providers/corporate/filings/dart/` | `resolve_corp` maps a 6-digit KRX stock code to a DART corp code through OpenDART's corp-code file. Report XML becomes markdown with a TOC from the report's own section titles. Statements are XBRL rows (`fnlttSinglAcntAll`) with amounts in won as filed. Needs `OPENDART_API`. Cached under the `dart.*` namespaces. |
 | Statements as filed | SEC EDGAR, OpenDART | `get_filed_statements(ticker, period_end)` in `data/providers/corporate/filings/filed.py` | One quarter's consolidated income, balance and cash flow lines with the printed labels, signs and order, and each line's XBRL concept. A US ticker reads its 10-Q (XBRL rendering pages, labels and signs from the printed document); a 6-digit KRX code reads its DART report XML, with concepts joined from `fnlttSinglAcntAll`. Cash flow is this filing's year to date less the previous filing's (`quarter_lines`, shared by both). Money in millions. Cached under `sec.filed_statements` and `dart.filed_statements`. |
 | Guru portfolios | SEC EDGAR 13F | `get_portfolio_data("Warren Buffett")` | Returns `PortfolioOutput` |
-| Private dashboard data | Private endpoint with fallbacks | dashboard and market-insights APIs | Watchlist, breadth, trailing-forward P/E spread, CAPE, calendar, fear/greed, top companies |
+| Private dashboard data | Private endpoint with fallbacks | dashboard and market-insights APIs | Watchlist, breadth, trailing-forward P/E spread, CAPE, calendar, fear/greed, top companies, S&P 500 52-week highs |
 | Macro events | FRED plus yfinance | calendar API | Fetched locally, but managed through the private-data cache lifecycle |
 
 Registry locations:
@@ -346,6 +346,7 @@ resources:
 
 - watchlist
 - market breadth
+- S&P 500 52-week highs by sector
 - trailing-forward P/E spread
 - CAPE
 - calendar data
@@ -355,7 +356,9 @@ resources:
 
 ### Private series vs private widget
 
-Private-source data in TerraFin should be classified one of two ways.
+Private-source data in TerraFin should be classified one of two ways. The steps for
+adding either are in the
+[Feature Integration Guide](feature-integration.md#a2-private-source-series-vs-private-widget).
 
 #### PrivateSeries
 
@@ -373,9 +376,9 @@ Examples:
 
 - `Fear & Greed` when used as a chart/searchable series
 - `Net Breadth` as a chart/searchable breadth history series
+- `52-Week Highs` (S&P 500 members at a new high, per session) as a chart/searchable series
 - `Dispersion Index` (Cboe DSPX archive + yfinance tail) as a chart/searchable series
-- future chartable private series such as `CAPE` or
-  `Trailing-Forward P/E Spread`, if promoted into the chart/search flow
+- `CAPE` and `Trailing-Forward P/E Spread` as chart/searchable series
 
 #### PrivateWidget
 
@@ -390,6 +393,7 @@ Characteristics:
 Examples:
 
 - top-companies payloads
+- S&P 500 52-week highs grouped by sector, with tickers
 - dashboard-only summaries that are not intended to become chart series
 
 If TerraFin is deployed publicly:

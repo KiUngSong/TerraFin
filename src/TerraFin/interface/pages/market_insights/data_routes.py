@@ -23,6 +23,7 @@ from TerraFin.interface.pages.market_insights.payloads import (
     canonical_macro_name,
     load_macro_dataframe,
 )
+from TerraFin.interface.pages.market_insights.sector_strength import build_sector_strength_payload
 from TerraFin.data.contracts.valuation_models import DCFValuationResponse, SP500DCFRequest
 
 
@@ -157,6 +158,26 @@ def create_market_insights_data_router() -> APIRouter:
         except Exception as e:
             _logger.warning("Failed to fetch top companies: %s", e)
             return {"companies": [], "count": 0}
+
+    @router.get(f"{MARKET_INSIGHTS_API_PREFIX}/new-highs")
+    def api_get_new_highs():
+        factory = get_data_factory()
+        panel = factory.get_panel_data("new_highs")
+        if not panel["days"]:
+            return {**panel, "history": []}
+        try:
+            frame = factory.get_recent_history("52-Week Highs", period="1y").frame
+            counts = {str(day)[:10]: int(count) for day, count in zip(frame["time"], frame["close"])}
+        except Exception as e:
+            _logger.warning("Failed to fetch 52-week highs history: %s", e)
+            counts = {}
+        # The panel refreshes more often than the series, so its days win.
+        counts.update({day["date"]: day["count"] for day in panel["days"]})
+        return {**panel, "history": [{"date": day, "count": counts[day]} for day in sorted(counts)]}
+
+    @router.get(f"{MARKET_INSIGHTS_API_PREFIX}/sector-strength")
+    def api_get_sector_strength():
+        return build_sector_strength_payload()
 
     @router.get(f"{MARKET_INSIGHTS_API_PREFIX}/dcf/sp500", response_model=DCFValuationResponse)
     def api_get_sp500_dcf():

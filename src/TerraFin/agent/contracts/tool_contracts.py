@@ -156,7 +156,7 @@ HOSTED_TOOL_CONTRACTS: dict[str, dict[str, Any]] = {
                         "Only honored for yfinance-backed names (indices, "
                         "tickers, VIX/VVIX/SKEW/MOVE/Treasury yields); "
                         "composite/private indicators (Vol Regime, VVIX/VIX "
-                        "Ratio, Fear & Greed, Net Breadth, CAPE, "
+                        "Ratio, Fear & Greed, Net Breadth, 52-Week Highs, CAPE, "
                         "Trailing-Forward P/E Spread, SPX GEX) ignore this "
                         "flag — their TTLs govern freshness."
                     ),
@@ -575,6 +575,10 @@ HOSTED_TOOL_CONTRACTS: dict[str, dict[str, Any]] = {
     "top_companies": {
         "input_schema": _object_schema(properties={}, required=[]),
         "response_model": "TopCompaniesResponse",
+    },
+    "sector_strength": {
+        "input_schema": _object_schema(properties={}, required=[]),
+        "response_model": "SectorStrengthResponse",
     },
     "market_regime": {
         "input_schema": _object_schema(properties={}, required=[]),

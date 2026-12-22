@@ -17,6 +17,7 @@ class EconomicIndicator:
     key: str = ""  # required key value to get data. e.g. id for fred
     get_data: Callable[[str], pd.DataFrame] = get_fred_data  # function to get data
     output_type: type = TimeSeriesDataFrame  # type of the output
+    period_mean: bool = False  # weekly and longer charts average the period, not its last value
 
 
 class IndicatorRegistry:

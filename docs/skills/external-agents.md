@@ -77,9 +77,9 @@ chunk = df.get_recent_history("Treasury-30Y", period="30y")
 chunk.frame[["time", "close"]]
 ```
 
-`get_indicator_snapshot` returns the current value only for the private
-series: `cape`, `fear_greed`, `net_breadth`, `trailing_forward_pe` and `dspx`.
-Any other name, such as a market or economic indicator, raises `ValueError`.
+`get_indicator_snapshot` returns the current value only for these private
+series: `cape`, `fear_greed`, `new_highs` and `dspx`. Any other name, such as a
+market or economic indicator, raises an error.
 
 ## Read the processing metadata
 

@@ -75,18 +75,21 @@ def _resample_line(data: list[dict], view: str) -> list[dict]:
     return [buckets[k] for k in order]
 
 
-def _resample_band(data: list[dict], view: str) -> list[dict]:
-    """Resample band data (n ordered layer shares): last point per period."""
+def _resample_mean(data: list[dict], view: str) -> list[dict]:
+    """Resample line or band data: mean of each value key per period, on its last date."""
     if not data or view == "daily":
         return data
-    buckets: dict[str, dict] = {}
-    order: list[str] = []
+
+    buckets: dict[str, list[dict]] = {}
     for p in data:
-        key = _period_key(p.get("time", ""), view)
-        if key not in buckets:
-            order.append(key)
-        buckets[key] = dict(p)  # layer keys pass through untouched
-    return [buckets[k] for k in order]
+        buckets.setdefault(_period_key(p.get("time", ""), view), []).append(p)
+    return [
+        {
+            "time": points[-1]["time"],
+            **{k: sum(float(p[k]) for p in points) / len(points) for k in points[-1] if k != "time"},
+        }
+        for points in buckets.values()
+    ]
 
 
 def _payload_length(series: list[dict]) -> int:
@@ -114,9 +117,10 @@ def apply_view(source_payload: dict, view: str) -> dict:
         if series_type == "candlestick":
             transformed_data = _resample_candlestick(item.get("data", []), view)
         elif series_type == "line":
-            transformed_data = _resample_line(item.get("data", []), view)
+            resample = _resample_mean if item.get("periodMean") else _resample_line
+            transformed_data = resample(item.get("data", []), view)
         elif series_type == "band":
-            transformed_data = _resample_band(item.get("data", []), view)
+            transformed_data = _resample_mean(item.get("data", []), view)
         else:
             continue
         out: dict = {

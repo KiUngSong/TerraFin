@@ -109,21 +109,23 @@ def format_series_item(df: TimeSeriesDataFrame | None, default_id: str = "Primar
     zones = _serialize_zones(df)
     if zones:
         item["zones"] = zones
-    description = _registry_description(item["id"])
-    if description:
-        item["description"] = description  # feeds the legend info button, as custom series do
+    entry = _registry_entry(item["id"])
+    if entry and entry.description:
+        item["description"] = entry.description  # feeds the legend info button, as custom series do
+    if entry and entry.period_mean:
+        item["periodMean"] = True
     return item
 
 
-def _registry_description(name: str) -> str:
+def _registry_entry(name: str):
     from TerraFin.data.providers.economic import indicator_registry
     from TerraFin.data.providers.market import MARKET_INDICATOR_REGISTRY
 
     if name in MARKET_INDICATOR_REGISTRY:
-        return MARKET_INDICATOR_REGISTRY[name].description
+        return MARKET_INDICATOR_REGISTRY[name]
     if name in indicator_registry._indicators:
-        return indicator_registry._indicators[name].description
-    return ""
+        return indicator_registry._indicators[name]
+    return None
 
 
 def format_dataframe(df: TimeSeriesDataFrame | None) -> dict:

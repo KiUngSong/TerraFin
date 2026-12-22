@@ -23,6 +23,7 @@ from TerraFin.data.providers.private_access.models import (
     CalendarEvent,
     CalendarResponse,
     MarketBreadthResponse,
+    NewHighsResponse,
     TopCompaniesResponse,
     TrailingForwardPeSpreadResponse,
 )
@@ -34,6 +35,7 @@ from TerraFin.data.providers.private_access.series_registry import PRIVATE_SERIE
 
 
 SRC_BREADTH = "private.market_breadth"
+SRC_NEW_HIGHS = "private.new_highs"
 SRC_PE_SPREAD = "private.trailing_forward_pe"
 SRC_CAPE = "private.cape"
 SRC_CALENDAR = "private.calendar"
@@ -45,6 +47,7 @@ SRC_MARKET_VOICES = "private.market_voices"
 
 PANEL_SOURCES: tuple[str, ...] = (
     SRC_BREADTH,
+    SRC_NEW_HIGHS,
     SRC_PE_SPREAD,
     SRC_CAPE,
     SRC_CALENDAR,
@@ -63,6 +66,10 @@ def _load_market_breadth_panel() -> list[dict]:
     payload = _client().fetch_panel("market-breadth")
     response = MarketBreadthResponse.model_validate(payload)
     return [metric.model_dump() for metric in response.metrics]
+
+
+def _load_new_highs_panel() -> dict:
+    return NewHighsResponse.model_validate(_client().fetch_panel("new-highs")).model_dump()
 
 
 def _fetch_trailing_forward_pe() -> dict:
@@ -177,6 +184,14 @@ _PANEL_SPECS: tuple[CachePayloadSpec, ...] = (
         ttl_seconds=ttl_for(SRC_BREADTH),
         fetch_fn=_load_market_breadth_panel,
         fallback_fn=lambda: [metric.model_dump() for metric in get_market_breadth_fallback().metrics],
+    ),
+    CachePayloadSpec(
+        source=SRC_NEW_HIGHS,
+        namespace="private_new_highs",
+        key="sessions",
+        ttl_seconds=ttl_for(SRC_NEW_HIGHS),
+        fetch_fn=_load_new_highs_panel,
+        fallback_fn=lambda: NewHighsResponse().model_dump(),
     ),
     CachePayloadSpec(
         source=SRC_PE_SPREAD,

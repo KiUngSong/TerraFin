@@ -81,6 +81,13 @@ At minimum, define:
 - `TERRAFIN_MONGODB_URI` if you want watchlist writes
 - provider credentials or `terrafin-agent models ...` state for hosted agent use
 
+**TerraFin's data routes have no authentication**, `/agent/api/*` included. In this
+mode, routes such as `/agent/api/market-breadth` and `/market-insights/api/new-highs`
+return private-source data to anyone who can reach the port:
+
+- Keep `TERRAFIN_HOST` on `127.0.0.1`, or put an authenticating proxy in front.
+- The Docker image binds `0.0.0.0`, so publish its port on localhost only.
+
 ## Hosted Agent Operational Notes
 
 - Sessions pin a resolved `provider/model` on creation, so new env changes do

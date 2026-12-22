@@ -123,6 +123,7 @@ class ChartSeries(BaseModel):
     lineStyle: str | None = None
     priceLevels: list[dict] | None = None
     zones: list[dict] | None = None
+    periodMean: bool = False
 
 
 class MultiChartPayload(BaseModel):

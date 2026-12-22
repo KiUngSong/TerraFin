@@ -49,6 +49,20 @@ def realized_vol(closes: list[float], window: int = 21) -> tuple[int, list[float
     return (window, values)
 
 
+def vol_adjusted_return(closes: list[float], window: int) -> float | None:
+    """Return over the last *window* bars divided by the annualized realized volatility of those bars.
+
+    ``None`` when there are fewer than ``window + 1`` closes or the window never moved.
+    """
+    if len(closes) < window + 1:
+        return None
+    tail = closes[-(window + 1):]
+    _, vols = realized_vol(tail, window)
+    if not vols or vols[-1] == 0:
+        return None
+    return (tail[-1] / tail[0] - 1.0) / vols[-1]
+
+
 def range_vol(highs: list[float], lows: list[float], window: int = 20) -> tuple[int, list[float]]:
     """Annualized Parkinson's range volatility from high/low prices.
 

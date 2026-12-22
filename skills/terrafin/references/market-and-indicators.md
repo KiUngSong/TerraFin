@@ -96,12 +96,27 @@ Stateless market-temperature signals:
 
 - `fear_greed()` — current CNN-style fear & greed index
 - `market_regime()` — TerraFin's regime classification
-- `market_breadth()` — % advancing / new highs / etc.
+- `market_breadth()` — % advancing, plus `newHighs`: S&P 500 members that set
+  a 52-week high, per session for the last five and by GICS sector, with tickers
 - `trailing_forward_pe()` — S&P 500 trailing vs forward P/E spread
 
 Use one of these (not all four) when the user asks "is the market frothy?" /
 "what's the cycle?" / "are we in a bubble?". For a deep cycle answer pair
 with `sp500_dcf()` and `lppl_analysis("S&P 500")`.
+
+### Sector rotation / relative strength
+
+`sector_strength()` scores SPY, the 11 sector ETFs (XLK, XLF, ...) and the
+sub-sector ETFs under each (SOXX, KRE, GDX, ...). It takes no arguments.
+
+- `scores[window]` is the return over `1W` to `5Y` divided by the annualized
+  realized volatility over the same window, so a quiet sector and a volatile
+  one compare on one scale.
+- `null` means the ETF has less history than the window.
+- `rsi14` is the 14-day Wilder RSI.
+
+Use it for "which sectors are leading?" or "is energy still strong?". Compare
+a sector with SPY in the same window, not with a different window.
 
 ### Pattern sweep (idea sourcing)
 

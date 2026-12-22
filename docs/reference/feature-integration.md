@@ -203,6 +203,22 @@ Requirements for `PrivateSeries`:
 - use the same cache/progressive-history contract as other chartable series
 - derive dashboard or summary views from the cached series artifact when practical
 
+To add a `PrivateSeries`:
+
+1. On the private server, serve `/series/{key}` in the
+   [wire format](private-data-wire-spec.md#timeseriesdataframe). For a current value,
+   also serve `/series/{key}/current`.
+2. Add a `PrivateSeriesSpec` to `PRIVATE_SERIES` in
+   `data/providers/private_access/series_registry.py`. Set `current_cache_namespace`
+   only if step 1 serves a current value, and `session_dated=True` if it has one value
+   per US trading day.
+3. Add a `_private_indicator(...)` entry to `MARKET_INDICATOR_REGISTRY` in
+   `data/providers/market/market_indicator.py`. Chart search, `DataFactory` and the
+   agent read it from there. Set `period_mean=True` for a daily count or share, so weekly
+   and longer charts average it.
+4. Add its display name to `_FORCE_REFRESH_INDIRECT_MARKET_INDICATORS` in
+   `agent/service/service.py`.
+
 Use `PrivateWidget` when:
 
 - the feature is only a dashboard/info payload
@@ -214,6 +230,18 @@ Rules for `PrivateWidget`:
 - keep a simple cached JSON payload
 - do not force it into the chart pipeline
 - do not add chart-specific logic around it unless the product decision changes
+
+To add a `PrivateWidget`:
+
+1. Add its response model to `data/providers/private_access/models/`. The private
+   server must match it.
+2. In `data/providers/private_access/panels.py`, add its source to `PANEL_SOURCES` and
+   its `CachePayloadSpec`, with a loader and an empty fallback, to `_PANEL_SPECS`.
+3. Add its TTL to `data/cache/policy.py`, and its name to `_PANEL_NAME_TO_SOURCE` in
+   `data/factory.py`.
+4. Serve `get_panel_data(name)` from the page's `data_routes.py`. If an agent route
+   returns it too, say "(private API)" in the capability summary and run
+   `python scripts/generate-agent-artefacts.py`.
 
 ### B. New indicator
 
@@ -371,12 +399,10 @@ The scalable pattern is:
 its chart/search exposure comes from a private series contract rather than from
 the widget payload.
 
-The same rule would apply if `CAPE` or `Trailing-Forward P/E Spread` become
-first-class chart series:
+S&P 500 52-week highs use both shapes from one stored record:
 
-- once the chart should load their recent history first and older history
-  later, they should be treated as `PrivateSeries`
-- until then, they can stay widget-oriented payloads
+- The daily count is a `PrivateSeries`, `52-Week Highs`.
+- The sector and ticker breakdown is a `PrivateWidget`, `new_highs`.
 
 ## Example: DCF turnaround mode (worked end-to-end)
 

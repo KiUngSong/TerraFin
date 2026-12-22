@@ -19,6 +19,9 @@ interface InsightCardProps {
   allowOverflow?: boolean;
   className?: string;
   contentClassName?: string;
+  collapseKey?: string;
+  defaultOpen?: boolean;
+  foldedSubtitle?: string;
 }
 
 const InsightCard: React.FC<InsightCardProps> = (props) => {

@@ -71,7 +71,8 @@ before concluding that something is absent.
   `risk_profile`, `beta_estimate`
 - **SEC filings**: `sec_filings`, `sec_filing_document`, `sec_filing_section`
 - **Sentiment / breadth / market state**: `fear_greed`, `market_regime`,
-  `market_breadth`, `trailing_forward_pe`, `top_companies`, `watchlist`
+  `market_breadth`, `sector_strength`, `trailing_forward_pe`, `top_companies`,
+  `watchlist`
 - **Pattern / similarity**: `patterns`, `similarity_search`
 - **FCF detail**: `fcf_history`
 
