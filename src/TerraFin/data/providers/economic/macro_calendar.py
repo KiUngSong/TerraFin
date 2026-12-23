@@ -103,7 +103,10 @@ def get_macro_events_all() -> EventList:
         try:
             dates = _fetch_release_dates(release_id, api_key)
         except Exception as exc:
-            log.warning("FRED release %s (%s) failed: %s", release_id, info["name"], exc)
+            # Not the error text: it quotes the request URL, which holds the key.
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            reason = f"{type(exc).__name__}, HTTP {status}" if status else type(exc).__name__
+            log.warning("FRED release %s (%s) failed: %s", release_id, info["name"], reason)
             dropped.append(f"{info['name']}({info['importance']})")
             continue
         for date_str in dates:

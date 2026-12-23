@@ -1,3 +1,5 @@
+from http.client import InvalidURL
+
 import pandas as pd
 from fredapi import Fred
 
@@ -59,7 +61,12 @@ def _fetch_fred(name: str) -> dict:
             "API key FRED_API_KEY not found in environment variables. Pass FRED_API_KEY to the data factory constructor."
         )
     fred = Fred(api_key=api_key)
-    fred_data = pd.DataFrame(fred.get_series(name), columns=["Close"])
+    try:
+        series = fred.get_series(name)
+    except (InvalidURL, UnicodeEncodeError):
+        # The error text quotes the request URL, which holds the key.
+        raise ValueError(f"FRED request URL is invalid. Check the series name {name!r} and FRED_API_KEY.") from None
+    fred_data = pd.DataFrame(series, columns=["Close"])
     return _serialize_frame(fred_data)
 
 

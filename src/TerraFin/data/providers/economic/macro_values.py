@@ -139,17 +139,21 @@ def _fetch_observations(series_id: str) -> list[dict]:
 def _request_observations(series_id: str) -> list[dict]:
     # Read at fetch time: a key rotated after registration still works.
     api_key = load_terrafin_config().fred.api_key or ""
-    resp = requests.get(
-        _FRED_OBS_URL,
-        params={
-            "series_id": series_id,
-            "api_key": api_key,
-            "file_type": "json",
-            "sort_order": "desc",
-            "limit": 2,
-        },
-        timeout=10,
-    )
-    resp.raise_for_status()
+    try:
+        resp = requests.get(
+            _FRED_OBS_URL,
+            params={
+                "series_id": series_id,
+                "api_key": api_key,
+                "file_type": "json",
+                "sort_order": "desc",
+                "limit": 2,
+            },
+            timeout=10,
+        )
+        resp.raise_for_status()
+    except requests.RequestException as exc:
+        # The error text quotes the request URL, which holds the key.
+        raise RuntimeError(f"FRED request failed for {series_id} ({type(exc).__name__})") from None
     # FRED writes "." for a missing value.
     return [o for o in resp.json().get("observations", []) if o.get("value", ".") != "."]
