@@ -16,6 +16,7 @@ from TerraFin.agent.models import (
     ConsensusResponse,
     EarningsResponse,
     EconomicResponse,
+    EtfProfileResponse,
     FinancialStatementResponse,
     HostedAgentCatalogResponse,
     HostedAgentDefinitionResponse,
@@ -1134,6 +1135,13 @@ def create_agent_data_router() -> APIRouter:
     def api_agent_company(ticker: str = Query(..., min_length=1)):
         try:
             return CompanyInfoResponse(**service.company_info(ticker))
+        except Exception as exc:
+            _raise_http_error(exc)
+
+    @router.get(f"{AGENT_API_PREFIX}/etf-profile", response_model=EtfProfileResponse)
+    def api_agent_etf_profile(ticker: str = Query(..., min_length=1)):
+        try:
+            return EtfProfileResponse(**service.etf_profile(ticker))
         except Exception as exc:
             _raise_http_error(exc)
 

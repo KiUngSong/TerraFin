@@ -27,9 +27,10 @@ from .providers.corporate.filings.sec_edgar.filing import (
     SecEdgarError,
     SecEdgarUnavailableError,
 )
+from .providers.corporate.filings.sec_edgar.fund_holdings import get_fund_reported_holdings
 from .providers.economic import indicator_registry
 from .providers.market import INDEX_DESCRIPTIONS, INDEX_MAP, MARKET_INDICATOR_REGISTRY
-from .providers.market.ticker_info import get_ticker_earnings, get_ticker_info
+from .providers.market.ticker_info import get_fund_top_holdings, get_ticker_earnings, get_ticker_info
 
 
 __all__ = [
@@ -66,6 +67,8 @@ __all__ = [
     "DartError",
     "DartUnavailableError",
     # Ticker metadata accessors used by stock payloads + DCF inputs.
+    "get_fund_reported_holdings",
+    "get_fund_top_holdings",
     "get_ticker_earnings",
     "get_ticker_info",
 ]

@@ -1,11 +1,14 @@
-"""Cached yfinance Ticker info and earnings dates.
+"""Cached yfinance Ticker info, earnings dates and fund holdings.
 
-Provides in-memory + file cache for yf.Ticker().info and .earnings_dates,
+Provides in-memory + file cache for yf.Ticker().info, .earnings_dates and .funds_data,
 which are slow network calls (~1-3s each). Follows the same pattern as
 YFINANCE_CACHE in yfinance.py.
 """
 
+import csv
+import functools
 import math
+from pathlib import Path
 
 import yfinance as yf
 
@@ -14,8 +17,12 @@ from TerraFin.data.cache.policy import ttl_for
 
 _NS_INFO = "market.ticker_info"
 _NS_EARNINGS = "market.earnings"
+_NS_FUND_HOLDINGS = "market.fund_holdings"
+_NS_LISTING_SYMBOL = "market.listing_symbol"
 _SOURCE_INFO_PREFIX = "market.ticker_info"
 _SOURCE_EARNINGS_PREFIX = "market.earnings"
+_SOURCE_FUND_HOLDINGS_PREFIX = "market.fund_holdings"
+_KOSPI200_CSV = Path(__file__).resolve().parents[2] / "reference" / "universes" / "kospi200.csv"
 
 
 def _manager():
@@ -63,6 +70,26 @@ def _ensure_earnings_source(ticker: str) -> str:
                 # the dashboard still renders. The fallback path is NOT
                 # cached, so the next request retries the real fetch.
                 fallback_fn=lambda: [],
+            )
+        )
+    return source
+
+
+def _ensure_fund_holdings_source(ticker: str) -> str:
+    from TerraFin.data.cache.manager import CachePayloadSpec
+
+    source = f"{_SOURCE_FUND_HOLDINGS_PREFIX}.{ticker}"
+    manager = _manager()
+    if source not in manager._payload_specs:
+        manager.register_payload(
+            CachePayloadSpec(
+                source=source,
+                namespace=_NS_FUND_HOLDINGS,
+                key=ticker,
+                ttl_seconds=ttl_for("market.fund_holdings"),
+                fetch_fn=lambda t=ticker: _fetch_fund_top_holdings(t),
+                # {} marks a failed fetch, [] a fund that lists no holdings.
+                fallback_fn=lambda: {},
             )
         )
     return source
@@ -293,6 +320,70 @@ def get_ticker_earnings(ticker: str) -> list[dict]:
     return list(payload)
 
 
+def get_fund_top_holdings(ticker: str) -> list[dict] | None:
+    """Return a fund's largest holdings (at most 10), or ``None`` when the source has no answer.
+
+    Each entry: {"symbol", "name", "weightPct"}. An empty list means the source
+    lists no holdings, as for most bond and gold funds.
+    """
+    result = _manager().get_payload(_ensure_fund_holdings_source(ticker.upper()))
+    return list(result.payload) if isinstance(result.payload, list) else None
+
+
+def find_listing_symbol(security_id: str) -> str | None:
+    """Return the ticker listed under an ISIN or CUSIP, or ``None``.
+
+    A failed search looks the same as no match, so only a match is cached.
+    """
+    from TerraFin.data.cache.manager import CachePayloadSpec
+
+    source = f"{_NS_LISTING_SYMBOL}.{security_id}"
+    manager = _manager()
+    manager.register_payload(
+        CachePayloadSpec(
+            source=source,
+            namespace=_NS_LISTING_SYMBOL,
+            key=security_id,
+            ttl_seconds=ttl_for(_NS_LISTING_SYMBOL),
+            fetch_fn=lambda: _fetch_listing_symbol(security_id),
+            fallback_fn=lambda: {},
+        )
+    )
+    return manager.get_payload(source).payload.get("symbol")
+
+
+def _fetch_listing_symbol(security_id: str) -> dict:
+    # A suffix marks a foreign exchange: a US security must match its US listing.
+    domestic = security_id.startswith("US") or len(security_id) == 9
+    for _ in range(2):
+        for quote in yf.Search(security_id, max_results=5, news_count=0).quotes:
+            if not (domestic and "." in quote["symbol"]):
+                return {"symbol": quote["symbol"]}
+    raise LookupError(f"No listing found for {security_id}")
+
+
+@functools.lru_cache(maxsize=1)
+def _kospi200_symbols() -> frozenset[str]:
+    with _KOSPI200_CSV.open(encoding="utf-8") as handle:
+        return frozenset(row["symbol"] for row in csv.DictReader(handle))
+
+
+def _listing_symbol(symbol: str) -> str:
+    """Holdings lists put KOSPI stocks under the KOSDAQ suffix (``005930.KQ``)."""
+    kospi = symbol.removesuffix(".KQ") + ".KS"
+    return kospi if symbol.endswith(".KQ") and kospi in _kospi200_symbols() else symbol
+
+
+def _fetch_fund_top_holdings(ticker: str) -> list[dict]:
+    frame = yf.Ticker(ticker).funds_data.top_holdings
+    if frame is None:
+        raise RuntimeError(f"fund holdings returned None for {ticker} (suspected upstream block)")
+    return [
+        {"symbol": _listing_symbol(str(symbol)), "name": row["Name"], "weightPct": row["Holding Percent"] * 100.0}
+        for symbol, row in frame.iterrows()
+    ]
+
+
 def _fetch_earnings(ticker: str) -> list[dict]:
     """Fetch and normalize earnings_dates from yfinance.
 
@@ -363,12 +454,15 @@ def _fmt(val: float | None, suffix: str = "") -> str:
 
 
 def clear_ticker_info_cache() -> None:
-    """Clear all per-ticker info / earnings payloads via CacheManager."""
+    """Clear all per-ticker info / earnings / fund holdings payloads via CacheManager."""
     from TerraFin.data.cache.manager import CacheManager
 
     manager = _manager()
     for source in list(manager._payload_specs.keys()):
-        if source.startswith(_SOURCE_INFO_PREFIX + ".") or source.startswith(_SOURCE_EARNINGS_PREFIX + "."):
+        if source.startswith(
+            (_SOURCE_INFO_PREFIX + ".", _SOURCE_EARNINGS_PREFIX + ".", _SOURCE_FUND_HOLDINGS_PREFIX + ".")
+        ):
             manager.clear_payload(source)
     CacheManager.file_cache_clear(_NS_INFO)
     CacheManager.file_cache_clear(_NS_EARNINGS)
+    CacheManager.file_cache_clear(_NS_FUND_HOLDINGS)

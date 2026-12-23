@@ -45,6 +45,7 @@ method, so check before calling one.
 | Find chart-shape-similar historical episodes               | `similarity_search(ticker, universe, period, top_n)`                |
 | Get market temperature signals                             | `fear_greed()`, `market_regime()`, `market_breadth()`, `trailing_forward_pe()` |
 | Rank sectors and sub-sectors by volatility-adjusted return | `sector_strength()`                                                 |
+| Get an ETF's fee, size and largest holdings                | `etf_profile(ticker)`                                               |
 | Get top companies by market cap                            | `top_companies()`                                                   |
 | Read the user's watchlist                                  | `watchlist()`                                                       |
 | Get chart-matching technical indicators                    | `indicators(name, indicators, depth, view)`                         |

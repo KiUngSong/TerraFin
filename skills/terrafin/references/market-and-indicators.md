@@ -107,7 +107,8 @@ with `sp500_dcf()` and `lppl_analysis("S&P 500")`.
 ### Sector rotation / relative strength
 
 `sector_strength()` scores SPY, the 11 sector ETFs (XLK, XLF, ...) and the
-sub-sector ETFs under each (SOXX, KRE, GDX, ...). It takes no arguments.
+sub-sector ETFs under each (SOXX, KRE, GDX, ...). `korea` holds KOSPI 200 and
+Korean theme ETFs in the same shape. It takes no arguments.
 
 - `scores[window]` is the return over `1W` to `5Y` divided by the annualized
   realized volatility over the same window, so a quiet sector and a volatile
@@ -117,6 +118,33 @@ sub-sector ETFs under each (SOXX, KRE, GDX, ...). It takes no arguments.
 
 Use it for "which sectors are leading?" or "is energy still strong?". Compare
 a sector with SPY in the same window, not with a different window.
+
+### What an ETF holds
+
+`etf_profile("SMH")` returns the fee, size, yield and the largest holdings (at
+most 10), each with its 1M and 3M return and distance from its 52-week high.
+
+```bash
+curl "$TF/agent/api/etf-profile?ticker=SMH"
+```
+
+- `coveragePct` is the share of the fund those holdings make up. Say it when you
+  list them; they are not the whole fund.
+- When the usual list is incomplete, the holdings come from the fund's latest SEC
+  report (Form N-PORT) and `holdingsDate` is its date, often two to five months
+  old. Say the date. Swaps and futures count at the full value they track, so
+  `coveragePct` can pass 100 and a short position is negative.
+- When `holdingsDate` is `null`, the source does not date the holdings. Fewer than
+  10 of them with `coveragePct` well under 100 means the list is incomplete, and
+  the largest position can be missing.
+- A holding's `symbol` is `null` for a bond, an index or an unlisted security.
+- `holdingsStatus` is `none` when the source lists no holdings (most bond and
+  gold funds) and `unavailable` when it gave no answer. Retry `unavailable`
+  once, except for Korean-listed ETFs, which the source never covers.
+- Returns all end on `asOf`, in each stock's own currency. When the ETF's own
+  price did not load, `asOf` and every return are `null`: retry once.
+
+Use it for "should I buy the ETF or its leaders?".
 
 ### Pattern sweep (idea sourcing)
 

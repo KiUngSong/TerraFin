@@ -239,6 +239,7 @@ Company fundamentals and valuation:
 - `GET /agent/api/company` — Company profile and valuation fields for a ticker.
 - `GET /agent/api/consensus` — Forward EPS/revenue consensus, revisions, and price targets.
 - `GET /agent/api/earnings` — Earnings history (estimate / reported / surprise) for a ticker.
+- `GET /agent/api/etf-profile` — ETF fee, size and largest holdings with their 1M / 3M returns.
 - `GET /agent/api/fcf-history` — FCF history + 3yr-avg / latest-annual / TTM candidates.
 - `GET /agent/api/financials` — Financial statement table (income / balance / cashflow) for a ticker.
 - `GET /agent/api/fundamental-screen` — Fundamental quality and moat screen for a ticker.

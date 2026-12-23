@@ -447,13 +447,36 @@ def build_default_capability_registry(
             TerraFinCapability(
                 name="company_info",
                 category="fundamentals_valuation",
-                description="Fetch company profile and valuation fields for a ticker.",
+                description="Fetch company profile and valuation fields for a ticker. `dividendYield` is in percent.",
                 handler=resolved_service.company_info,
                 focus_extractor=_focus_from_input_keys("ticker"),
                 summary="Company profile and valuation fields for a ticker.",
                 cli_subcommand_name="company",
                 http_route_path="/agent/api/company",
                 response_model_name="CompanyInfoResponse",
+            ),
+            TerraFinCapability(
+                name="etf_profile",
+                category="fundamentals_valuation",
+                description=(
+                    "Fetch an ETF's fee, size, yield and largest holdings (at most 10), each with "
+                    "its 1M and 3M return and distance from its 52-week high. `coveragePct` is the "
+                    "share of the fund those holdings make up: never present them as the whole "
+                    "fund. When `holdingsDate` is set, the holdings come from the fund's SEC report for "
+                    "that date, which can be months old: say the date. Swaps and futures then count at "
+                    "the full value they track, so `coveragePct` can pass 100 and a short is negative. "
+                    "When it is null the holdings are undated, and fewer than 10 with `coveragePct` well "
+                    "under 100 means the largest position can be missing. Returns all end on `asOf`, in each "
+                    "stock's own currency. When the ETF's own price did not load, `asOf` and every "
+                    "return are null: retry once. `holdingsStatus` is `top`, `none` (the source lists none, "
+                    "as for most bond and gold funds) or `unavailable` (the source gave no answer: "
+                    "retry once, except for Korean-listed ETFs, which it never covers)."
+                ),
+                handler=resolved_service.etf_profile,
+                focus_extractor=_focus_from_input_keys("ticker"),
+                summary="ETF fee, size and largest holdings with their 1M / 3M returns.",
+                http_route_path="/agent/api/etf-profile",
+                response_model_name="EtfProfileResponse",
             ),
             TerraFinCapability(
                 name="earnings",
@@ -627,7 +650,8 @@ def build_default_capability_registry(
                 category="sentiment_regime",
                 description=(
                     "Rank the 11 S&P 500 sector ETFs and their sub-sector ETFs (semis, "
-                    "banks, gold miners, ...) by volatility-adjusted return — same data as "
+                    "banks, gold miners, ...) by volatility-adjusted return, plus KOSPI 200 and "
+                    "Korean theme ETFs under `korea` — same data as "
                     "`/market-insights/api/sector-strength`. Each score is the return over "
                     "1W/1M/3M/6M/1Y/3Y/5Y divided by the annualized realized volatility "
                     "over that window; also returns each ETF's 14-day Wilder RSI. A window "

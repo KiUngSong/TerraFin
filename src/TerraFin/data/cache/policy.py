@@ -11,6 +11,8 @@ CACHE_TTL_REGISTRY: dict[str, int] = {
     "yfinance.full": 86_400,
     "market.ticker_info": 86_400,
     "market.earnings": 86_400,
+    "market.fund_holdings": 86_400,
+    "market.listing_symbol": 30 * 86_400,
     # Consensus moves on analyst notes, not intraday.
     "market.estimates": 86_400,
     # Headlines: fresh enough for "why now" without re-fetching every call.
@@ -29,6 +31,7 @@ CACHE_TTL_REGISTRY: dict[str, int] = {
     "sec.accession_index": 86_400,
     "sec.exhibit": 86_400,
     "sec.filed_statements": 86_400,
+    "sec.fund_holdings": 86_400,
     # OpenDART (Korean filings)
     "dart.corp_code": 7 * 86_400,
     # New filings show within a quarter of a day.

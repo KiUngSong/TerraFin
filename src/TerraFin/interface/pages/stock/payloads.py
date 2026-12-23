@@ -1,10 +1,12 @@
 import functools
 import math
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any
 from urllib.parse import quote
 
+import pandas as pd
 from fastapi import HTTPException
 
 from TerraFin.analytics.analysis.fundamental.dcf.inputs import (
@@ -16,6 +18,7 @@ from TerraFin.analytics.analysis.fundamental.dcf.inputs import (
     _select_stock_fcf_base,
     _three_year_avg_fcf,
 )
+from TerraFin.analytics.analysis.risk.returns import extract_close_series
 from TerraFin.data import (
     DartConfigurationError,
     DartError,
@@ -24,11 +27,14 @@ from TerraFin.data import (
     fetch_and_parse_filing,
     get_company_filings,
     get_data_factory,
+    get_fund_reported_holdings,
+    get_fund_top_holdings,
     get_ticker_earnings,
     get_ticker_info,
     get_ticker_to_cik_dict_cached,
 )
 from TerraFin.data.providers.corporate.filings import dart
+from TerraFin.data.providers.market.yfinance import TransientMarketDataError
 from TerraFin.interface.pages.market_insights.payloads import canonical_macro_name, resolve_macro_type
 
 
@@ -75,6 +81,78 @@ def build_company_info_payload(ticker: str) -> dict[str, Any]:
         "exchange": info.get("exchange"),
         "beta": info.get("beta"),
         "quoteType": info.get("quoteType"),
+    }
+
+
+def _close_series(symbol: str | None) -> pd.Series:
+    if symbol is None:
+        return pd.Series(dtype=float)
+    try:
+        return extract_close_series(get_data_factory().get_market_data(symbol))
+    except (ValueError, TransientMarketDataError):
+        return pd.Series(dtype=float)
+
+
+def _price_performance(closes: pd.Series, sessions: pd.DatetimeIndex) -> dict[str, float | None]:
+    """1M and 3M return and distance from the 52-week high, in percent, measured on the fund's *sessions*.
+
+    Every row starts and ends on the same dates, so a stock with a newer or older last price
+    still compares with the fund. All ``None`` when the stock has no price within a week of the end.
+    """
+    blank = {"return1M": None, "return3M": None, "offHighPct": None}
+    if sessions.empty or closes.empty:
+        return blank
+    end = sessions[-1]
+    closes = closes[closes.index <= end]
+    if closes.empty or end - closes.index[-1] > pd.Timedelta(days=7):
+        return blank
+
+    def change(bars: int) -> float | None:
+        start = closes.asof(sessions[-1 - bars]) if len(sessions) > bars else math.nan
+        return None if math.isnan(start) else float(closes.iloc[-1] / start - 1.0) * 100.0
+
+    year = closes[closes.index > end - pd.DateOffset(years=1)]
+    return {
+        "return1M": change(21),
+        "return3M": change(63),
+        "offHighPct": float(closes.iloc[-1] / year.max() - 1.0) * 100.0,
+    }
+
+
+def build_etf_profile_payload(ticker: str) -> dict[str, Any]:
+    """Fund facts plus the largest holdings, each with its own price performance."""
+    normalized = ticker.upper()
+    info = get_ticker_info(normalized)
+    if not info:
+        raise HTTPException(status_code=404, detail=f"No data found for ticker '{ticker}'.")
+    if info.get("quoteType") != "ETF":
+        raise HTTPException(status_code=404, detail=f"'{ticker}' is not an ETF. Use company_info for a company.")
+
+    listed = get_fund_top_holdings(normalized)
+    holdings_date = None
+    # A short list that does not add up to the whole fund leaves positions out.
+    if len(listed or []) < 10 and not 95 <= sum(h["weightPct"] for h in listed or []) <= 105:
+        reported = get_fund_reported_holdings(normalized)
+        if reported:
+            listed, holdings_date = reported["holdings"], reported["date"]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        own, *rest = pool.map(_close_series, [normalized, *(h["symbol"] for h in listed or [])])
+    sessions = own.index
+    holdings = [{**holding, **_price_performance(closes, sessions)} for holding, closes in zip(listed or [], rest)]
+    fund_yield = _safe_float(info.get("yield"))
+    return {
+        "ticker": normalized,
+        "name": info.get("longName") or info.get("shortName"),
+        "category": info.get("category"),
+        "expenseRatioPct": info.get("netExpenseRatio"),
+        "totalAssets": info.get("totalAssets"),
+        "yieldPct": fund_yield * 100.0 if fund_yield is not None else None,
+        "asOf": None if own.empty else sessions[-1].date().isoformat(),
+        **_price_performance(own, sessions),
+        "holdingsStatus": "unavailable" if listed is None else "top" if listed else "none",
+        "holdingsDate": holdings_date,
+        "coveragePct": sum(h["weightPct"] for h in holdings),
+        "holdings": holdings,
     }
 
 

@@ -60,8 +60,8 @@ the registry further. `terrafin-agent capabilities` is the inventory; use it
 before concluding that something is absent.
 
 - **Data + chart**: `resolve`, `market_data`, `indicators`,
-  `indicator_search`, `market_snapshot`, `company_info`, `earnings`,
-  `financials`, `portfolio`, `economic`, `macro_focus`, `lppl_analysis`,
+  `indicator_search`, `market_snapshot`, `company_info`, `etf_profile`,
+  `earnings`, `financials`, `portfolio`, `economic`, `macro_focus`, `lppl_analysis`,
   `calendar_events`
 - **Valuation + fundamentals**: `valuation` (DCF — supports
   `projection_years`, `fcf_base_source`, and turnaround mode via

@@ -320,7 +320,7 @@ positioning.
 | `GET` | `/market-insights/api/investor-positioning/holdings` | Guru portfolio (`?guru=`, optional `?filing_date=`) |
 | `GET` | `/market-insights/api/investor-positioning/history` | Filing index for period dropdown (`?guru=`) |
 | `GET` | `/market-insights/api/top-companies` | Private-source top-companies snapshot |
-| `GET` | `/market-insights/api/sector-strength` | Volatility-adjusted scores and RSI(14) for SPY, the 11 sector ETFs and their sub-sector ETFs |
+| `GET` | `/market-insights/api/sector-strength` | Volatility-adjusted scores and RSI(14) for SPY, the 11 sector ETFs, their sub-sector ETFs, and Korean theme ETFs under `korea` |
 | `GET` | `/market-insights/api/new-highs` | Private-source S&P 500 52-week highs by session and GICS sector |
 
 ### Sector Strength
@@ -330,6 +330,8 @@ One table compares the 11 sector ETFs with the S&P 500, from 1W to 5Y.
 - Each cell is the ETF's return ÷ annualized realized volatility, minus SPY's in the
   same window: green is ahead, red is behind. Its tooltip shows both scores.
 - A window header sorts by that window. A sector row opens its sub-sector ETFs.
+- South Korea is the last row and opens Korean theme ETFs. Its scores also compare with the
+  S&P 500, but it does not set the colour depth or count as a leader.
 
 ### 52-Week Highs
 
@@ -419,6 +421,7 @@ The page itself uses the shared TerraFin chart session and progressive
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/stock/api/company-info` | Company profile and price summary (`?ticker=`) |
+| `GET` | `/stock/api/etf-profile` | An ETF's fee, size, yield and largest holdings (at most 10) with 1M / 3M returns and distance from the 52-week high (`?ticker=`). 404 when the ticker is not an ETF. |
 | `GET` | `/stock/api/earnings` | Earnings history (`?ticker=`) |
 | `GET` | `/stock/api/financials` | Financial statements (`?ticker=`, `statement=`, `period=`) |
 | `GET` | `/stock/api/fcf-history` | Annual FCF/share history + 3yr-avg/latest-annual/TTM candidates and the source the `auto` cascade would pick (`?ticker=`, `years=10`). Also returns `ttmFcfPerShare` + `ttmSource` (how the TTM value was computed: `quarterly_ttm` or `annual`). See [api-reference.md](../skills/api-reference.md#stock-analysis). |
@@ -444,6 +447,10 @@ content scrolls inside the cards rather than expanding them.
 | 3 | **DCF Valuation** (input form + Projected FCF chart at the bottom) | **DCF Valuation Result** (intrinsic value tiles, sensitivity heatmap, projection table) |
 | 4 | **Reverse DCF** *(toggled, collapsed by default)* — when expanded, shows input + result side-by-side mirroring Row 3. The Reverse DCF Result card carries its own Projected FCF chart at the bottom. |
 | 5 | **SEC Filings** (US-listed issuers only; auto-hidden otherwise), or **DART Filings** for KRX tickers. |
+
+An ETF shows row 1 and a **Fund Holdings** card instead of rows 2 to 5. When the usual
+list is incomplete, the card shows the fund's latest SEC report (Form N-PORT) and its
+date. Korean-listed ETFs show no holdings, because neither source covers them.
 
 ### DCF Valuation card
 
@@ -632,6 +639,7 @@ or the `terrafin-agent` CLI over calling raw routes directly.
 | `GET` | `/agent/api/indicators` | `ticker`, `indicators`, `depth`, `view` | Raw indicator results computed from the shared processing pipeline |
 | `GET` | `/agent/api/market-snapshot` | `ticker`, `depth`, `view` | Price action + indicator summaries + breadth + watchlist |
 | `GET` | `/agent/api/company` | `ticker` | Company profile and price summary |
+| `GET` | `/agent/api/etf-profile` | `ticker` | ETF fee, size and largest holdings with their returns |
 | `GET` | `/agent/api/earnings` | `ticker` | Earnings history |
 | `GET` | `/agent/api/financials` | `ticker`, `statement`, `period` | Financial statement table |
 | `GET` | `/agent/api/portfolio` | `guru` | Guru portfolio holdings |

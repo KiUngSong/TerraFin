@@ -15,6 +15,7 @@ from TerraFin.interface.pages.stock.payloads import (
     build_dart_filing_document_payload,
     build_dart_filings_list_payload,
     build_earnings_payload,
+    build_etf_profile_payload,
     build_fcf_history_payload,
     build_filing_document_payload,
     build_filings_list_payload,
@@ -58,6 +59,32 @@ class CompanyInfoResponse(BaseModel):
     exchange: str | None = None
     beta: float | None = None
     quoteType: str | None = None
+
+
+class EtfHolding(BaseModel):
+    symbol: str | None = None  # null for a bond, an index or an unlisted security
+    name: str
+    weightPct: float
+    return1M: float | None = None
+    return3M: float | None = None
+    offHighPct: float | None = None
+
+
+class EtfProfileResponse(BaseModel):
+    ticker: str
+    name: str | None = None
+    category: str | None = None
+    expenseRatioPct: float | None = None
+    totalAssets: float | None = None
+    yieldPct: float | None = None
+    asOf: str | None = None  # last session the returns include
+    return1M: float | None = None
+    return3M: float | None = None
+    offHighPct: float | None = None
+    holdingsStatus: str  # "top" | "none" | "unavailable"
+    holdingsDate: str | None = None  # set when the holdings come from the fund's SEC report
+    coveragePct: float
+    holdings: list[EtfHolding]
 
 
 class EarningsRecord(BaseModel):
@@ -298,6 +325,10 @@ def create_stock_data_router() -> APIRouter:
     @router.get(f"{STOCK_API_PREFIX}/company-info", response_model=CompanyInfoResponse)
     def api_company_info(ticker: str = Query(..., min_length=1)):
         return CompanyInfoResponse(**build_company_info_payload(ticker))
+
+    @router.get(f"{STOCK_API_PREFIX}/etf-profile", response_model=EtfProfileResponse)
+    def api_etf_profile(ticker: str = Query(..., min_length=1)):
+        return EtfProfileResponse(**build_etf_profile_payload(ticker))
 
     @router.get(f"{STOCK_API_PREFIX}/earnings", response_model=EarningsHistoryResponse)
     def api_earnings(ticker: str = Query(..., min_length=1)):

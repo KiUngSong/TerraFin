@@ -270,6 +270,7 @@ Stateless data + analysis (each has a matching `/agent/api/*` HTTP route):
 - `market_snapshot` — Compact market snapshot for one asset. `GET /agent/api/market-snapshot`
 - `lppl_analysis` — LPPL bubble analysis (super-exponential growth + log-periodic oscillation detection). `GET /agent/api/lppl`
 - `company_info` — Company profile and valuation fields for a ticker. `GET /agent/api/company`
+- `etf_profile` — ETF fee, size and largest holdings with their 1M / 3M returns. `GET /agent/api/etf-profile`
 - `earnings` — Earnings history (estimate / reported / surprise) for a ticker. `GET /agent/api/earnings`
 - `financials` — Financial statement table (income / balance / cashflow) for a ticker. `GET /agent/api/financials`
 - `portfolio` — Guru 13F book — not the user's holdings. `GET /agent/api/portfolio`

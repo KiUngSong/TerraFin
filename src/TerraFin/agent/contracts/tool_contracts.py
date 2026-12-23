@@ -188,6 +188,13 @@ HOSTED_TOOL_CONTRACTS: dict[str, dict[str, Any]] = {
         ),
         "response_model": "CompanyInfoResponse",
     },
+    "etf_profile": {
+        "input_schema": _object_schema(
+            properties={"ticker": {"type": "string", "minLength": 1}},
+            required=["ticker"],
+        ),
+        "response_model": "EtfProfileResponse",
+    },
     "earnings": {
         "input_schema": _object_schema(
             properties={"ticker": {"type": "string", "minLength": 1}},

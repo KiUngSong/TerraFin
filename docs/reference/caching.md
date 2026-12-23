@@ -65,8 +65,8 @@ The background manager only controls registered sources. Today that means:
 | `private.top_companies` | `refresh` | 1 d | Boundary schedule, runs after local day change |
 | `fred.cache` | `clear_only` | 3 d | Invalidate FRED cache and refetch lazily |
 | `portfolio.cache` | `clear_only` | 3 d | Invalidate guru portfolio file cache and refetch lazily |
-| `ticker_info.cache` | `clear_only` | 12 h | Invalidate ticker info and earnings payloads and refetch lazily |
-| `sec_filings.cache` | `clear_only` | 30 d | Invalidate the SEC CIK map, submissions, accession indexes, 8-K exhibits, parsed filings and filed statements |
+| `ticker_info.cache` | `clear_only` | 12 h | Invalidate ticker info, earnings and fund holdings payloads and refetch lazily |
+| `sec_filings.cache` | `clear_only` | 30 d | Invalidate the SEC CIK map, submissions, accession indexes, 8-K exhibits, parsed filings, filed statements and fund holdings |
 | `dart_filings.cache` | `clear_only` | 30 d | Invalidate the OpenDART corp-code map, filing lists, statements, parsed reports and filed statements |
 | `estimates.cache` | `clear_only` | 3 d | Drop cached estimates |
 | `news.cache` | `clear_only` | 1 d | Drop cached headline feeds |
@@ -204,6 +204,8 @@ Not every source has a fixture fallback.
 | OpenDART filing lists | `dart.list` | `{corp_code}_{bgn_de}_{end_de}_{kind}`; an end of today is `latest`, and with no start too the whole span is `latest`; no kind is `all` | 6 h |
 | OpenDART XBRL statements | `dart.statements` | `{corp_code}_{year}_{reprt_code}_{fs_div}` | 1 d |
 | DART statements as filed | `dart.filed_statements` | `{corp_code}_{period_end}` | 1 d |
+| Ticker for an ISIN or CUSIP (matches only) | `market.listing_symbol` | `{isin_or_cusip}` | 30 d |
+| ETF positions from the fund's SEC report | `sec.fund_holdings` | `{ticker}` | 1 d |
 | SEC 10-Q statements as filed | `sec.filed_statements` | `{ticker}_{period_end}` | 1 d |
 
 ### Specialized namespaces

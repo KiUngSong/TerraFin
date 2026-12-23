@@ -1,4 +1,4 @@
-"""Volatility-adjusted relative strength of the S&P 500 sectors and their sub-sector ETFs."""
+"""Volatility-adjusted relative strength of the S&P 500 sectors, their sub-sector ETFs and Korean themes."""
 
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -21,6 +21,8 @@ SECTORS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("SKYY", "Cloud Computing"),
         ("CIBR", "Cybersecurity"),
         ("AIQ", "AI & Big Data"),
+        ("DRAM", "Memory Chips"),
+        ("QTUM", "Quantum Computing"),
     ]),
     ("XLC", "Communication Services", [
         ("IYZ", "Telecom Services"),
@@ -55,6 +57,7 @@ SECTORS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("KBWP", "P&C Insurance"),
         ("KCE", "Capital Markets"),
         ("IPAY", "Digital Payments"),
+        ("WGMI", "Bitcoin Miners"),
         ("EUFN", "Europe Financials"),
     ]),
     ("XLV", "Health Care", [
@@ -64,11 +67,14 @@ SECTORS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("IHI", "Medical Devices"),
         ("XHS", "Health Care Services"),
         ("IBRN", "Neuroscience"),
+        ("ARKG", "Genomics"),
     ]),
     ("XLI", "Industrials", [
         ("ITA", "Aerospace & Defense"),
+        ("SHLD", "Defense Tech"),
         ("UFO", "Space"),
         ("BOTZ", "Robotics & AI"),
+        ("KOID", "Humanoid Robots"),
         ("PAVE", "Infrastructure"),
         ("IYT", "Transportation"),
         ("JETS", "Airlines"),
@@ -97,6 +103,21 @@ SECTORS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ]),
 ]
 
+KOREA: tuple[str, str, list[tuple[str, str]]] = ("069500.KS", "South Korea", [
+    ("091160.KS", "Semiconductors"),
+    ("305720.KS", "Batteries"),
+    ("466920.KS", "Shipbuilding"),
+    ("449450.KS", "Defense"),
+    ("434730.KS", "Nuclear"),
+    ("487240.KS", "Power Equipment"),
+    ("445290.KS", "Robotics"),
+    ("244580.KS", "Biotech"),
+    ("091180.KS", "Autos"),
+    ("091170.KS", "Banks"),
+    ("102970.KS", "Brokerages"),
+    ("228790.KS", "Cosmetics"),
+])
+
 _FETCH_WORKERS = 8
 
 
@@ -122,22 +143,22 @@ def _row(symbol: str, name: str, closes: list[float]) -> dict[str, Any]:
 
 
 def build_sector_strength_payload() -> dict[str, Any]:
-    """Score every sector and sub-sector ETF over each window, plus its 14-day Wilder RSI.
+    """Score every sector, sub-sector and Korean theme ETF over each window, plus its 14-day Wilder RSI.
 
     A score is the window's return divided by the annualized realized volatility over the
     same window. A window longer than the ETF's history scores ``None``.
     """
-    universe = [BENCHMARK] + [(s, n) for s, n, _ in SECTORS] + [sub for *_, subs in SECTORS for sub in subs]
+    groups = [*SECTORS, KOREA]
+    universe = [BENCHMARK] + [(s, n) for s, n, _ in groups] + [sub for *_, subs in groups for sub in subs]
     with ThreadPoolExecutor(max_workers=_FETCH_WORKERS) as pool:
         fetched = dict(zip((s for s, _ in universe), pool.map(lambda item: _closes(item[0]), universe)))
     rows = {symbol: _row(symbol, name, fetched[symbol][0]) for symbol, name in universe}
+    *sectors, korea = [{**rows[symbol], "subsectors": [rows[sub] for sub, _ in subs]} for symbol, _, subs in groups]
     return {
         "asOf": fetched[BENCHMARK[0]][1],
         "windows": list(WINDOWS),
         "benchmark": rows[BENCHMARK[0]],
-        "sectors": [
-            {**rows[symbol], "subsectors": [rows[sub] for sub, _ in subs]}
-            for symbol, _, subs in SECTORS
-        ],
+        "sectors": sectors,
+        "korea": korea,
         "missing": sorted(symbol for symbol, (closes, _) in fetched.items() if not closes),
     }

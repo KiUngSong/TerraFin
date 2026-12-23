@@ -18,6 +18,7 @@ interface SectorStrengthPayload {
   windows: string[];
   benchmark: StrengthRow;
   sectors: SectorRow[];
+  korea: SectorRow;
 }
 
 type Theme = 'dark' | 'light';
@@ -165,13 +166,13 @@ const SectorStrengthSection: React.FC = () => {
     .sort(byScore(sortBy))
     .slice(0, 3);
 
-  const renderTable = ({ benchmark, sectors, windows }: SectorStrengthPayload) => {
+  const renderTable = ({ benchmark, sectors, korea, windows }: SectorStrengthPayload) => {
     const gap = (row: StrengthRow, w: string): number | null => {
       const score = row.scores[w];
       const market = benchmark.scores[w];
       return score == null || market == null ? null : score - market;
     };
-    // The sector furthest from the S&P 500 sets full depth. Sub-sectors beyond it are capped there.
+    // The sector furthest from the S&P 500 sets full depth. Other rows beyond it are capped there.
     const depth = Object.fromEntries(
       windows.map((w) => [w, Math.max(...sectors.map((row) => Math.abs(gap(row, w) ?? 0))) || 1])
     );
@@ -198,7 +199,7 @@ const SectorStrengthSection: React.FC = () => {
       </>
     );
     const row = rowStyle(windows.length);
-    const expandable = sectors.filter((s) => s.subsectors.length > 0).map((s) => s.symbol);
+    const expandable = [...sectors, korea].filter((s) => s.subsectors.length > 0).map((s) => s.symbol);
     const allOpen = expandable.every((symbol) => open.includes(symbol));
 
     return (
@@ -208,7 +209,7 @@ const SectorStrengthSection: React.FC = () => {
             <div role="columnheader" style={{ ...LABEL, color: 'var(--tf-muted)' }}>
               <button type="button" style={BUTTON} onClick={() => setOpen(allOpen ? [] : expandable)}>
                 <Arrow open={allOpen} />
-                {allOpen ? 'Hide sub-sectors' : 'Show all sub-sectors'}
+                {allOpen ? 'Hide themes' : 'Show all themes'}
               </button>
             </div>
             {windows.map((w) => (
@@ -225,7 +226,7 @@ const SectorStrengthSection: React.FC = () => {
             ))}
             <div role="columnheader" style={HEAD}>RSI</div>
           </div>
-          {[...sectors].sort(byScore(sortBy)).map((sector) => {
+          {[...[...sectors].sort(byScore(sortBy)), korea].map((sector) => {
             const isOpen = open.includes(sector.symbol);
             const toggle = () =>
               setOpen((now) =>

@@ -56,5 +56,5 @@ class SECClient:
         SEC limits users to a maximum of 10 requests per second.
         Source: https://www.sec.gov/developer
         """
-        resp = self._session.get(url, proxies=proxies)
+        resp = self._session.get(url, proxies=proxies, timeout=30)
         return resp

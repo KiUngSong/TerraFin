@@ -207,17 +207,18 @@ def clear_sec_index_cache() -> None:
 
 
 def clear_sec_filings_cache() -> None:
-    """Clear every SEC-filings cache: CIK map, submissions, parsed markdown, filed statements."""
+    """Clear every SEC-filings cache: CIK map, submissions, parsed markdown, filed statements, fund holdings."""
     from TerraFin.data.cache.manager import CacheManager
     from TerraFin.data.cache.registry import get_cache_manager
 
     clear_sec_index_cache()
     manager = get_cache_manager()
     for source in list(manager._payload_specs):
-        if source.startswith(("sec.parsed.", "sec.filed_statements.")):
+        if source.startswith(("sec.parsed.", "sec.filed_statements.", "sec.fund_holdings.")):
             manager.clear_payload(source)
     CacheManager.file_cache_clear(SEC_FILINGS_CACHE_NAMESPACE)
     CacheManager.file_cache_clear(SEC_FILED_NAMESPACE)
+    CacheManager.file_cache_clear("sec.fund_holdings")
 
 
 # ── Public API ──────────────────────────────────────────────────────────────

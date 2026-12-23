@@ -267,6 +267,7 @@ In practice:
 | SEC filings | SEC EDGAR | `get_sec_data(ticker, filing_type)`, `fetch_and_parse_filing(cik, accession, doc, form, include_images)` | Parses 10-K / 10-Q / 8-K, S-1 / F-1 and 424B HTML into markdown + TOC. A registration statement or prospectus is split at the sections its own linked index points to. `find_company(name)` finds a filer's CIK through EDGAR's entity search, including a company with no ticker yet. For 8-K (and 8-K/A), EX-99.x exhibits (earnings press release, CFO commentary) are fetched alongside the cover doc and appended as `## Exhibit 99.x — <label>` sections so the substantive content is reachable. Cached 30 days under the `sec.*` namespaces. |
 | Korean filings | OpenDART | `get_dart_filings(corp_code)`, `get_dart_document(rcept_no)`, `get_dart_statements(corp_code, year, report_code, fs_div)` in `data/providers/corporate/filings/dart/` | `resolve_corp` maps a 6-digit KRX stock code to a DART corp code through OpenDART's corp-code file. Report XML becomes markdown with a TOC from the report's own section titles. Statements are XBRL rows (`fnlttSinglAcntAll`) with amounts in won as filed. Needs `OPENDART_API`. Cached under the `dart.*` namespaces. |
 | Statements as filed | SEC EDGAR, OpenDART | `get_filed_statements(ticker, period_end)` in `data/providers/corporate/filings/filed.py` | One quarter's consolidated income, balance and cash flow lines with the printed labels, signs and order, and each line's XBRL concept. A US ticker reads its 10-Q (XBRL rendering pages, labels and signs from the printed document); a 6-digit KRX code reads its DART report XML, with concepts joined from `fnlttSinglAcntAll`. Cash flow is this filing's year to date less the previous filing's (`quarter_lines`, shared by both). Money in millions. Cached under `sec.filed_statements` and `dart.filed_statements`. |
+| ETF holdings | yfinance, then SEC EDGAR | `get_fund_top_holdings(ticker)`, `get_fund_reported_holdings(ticker)` | See [ETF holdings](#etf-holdings) |
 | Guru portfolios | SEC EDGAR 13F | `get_portfolio_data("Warren Buffett")` | Returns `PortfolioOutput` |
 | Private dashboard data | Private endpoint with fallbacks | dashboard and market-insights APIs | Watchlist, breadth, trailing-forward P/E spread, CAPE, calendar, fear/greed, top companies, S&P 500 52-week highs |
 | Macro events | FRED plus yfinance | calendar API | Fetched locally, but managed through the private-data cache lifecycle |
@@ -286,6 +287,47 @@ If `TERRAFIN_SEC_USER_AGENT` is missing:
 
 If `OPENDART_API` is missing, every DART call raises `DartConfigurationError`
 naming the variable, and the agent API returns a 503 with code `dart_not_configured`.
+
+### ETF holdings
+
+`build_etf_profile_payload` in `interface/pages/stock/payloads.py` picks one of
+two sources:
+
+1. `get_fund_top_holdings`: yfinance's list, at most 10 rows, with no date.
+2. `get_fund_reported_holdings`: the fund's latest SEC Form N-PORT, used only when
+   the first list looks incomplete. Its date is returned as `holdingsDate`.
+
+yfinance comes first because an N-PORT report is two to five months old and slower
+to load. When there is no usable report, the yfinance list is kept. The card calls
+that list incomplete if its rows add up to less than 95%.
+
+**When a list counts as incomplete.** Both must be true:
+
+- It has fewer than 10 rows.
+- Its weights do not add up to 95% to 105% of the fund.
+
+This is a rule of thumb, because yfinance does not say when it leaves a position
+out. A list of 10 rows that lacks a large position, such as a swap, is not detected.
+
+**How an N-PORT report is read:**
+
+- The 10 largest positions are returned.
+- Shares, swaps and futures are added together when the filing gives them the same
+  identifier.
+- Swaps and futures in US dollars count at the full value they track, except
+  interest rate and credit swaps. Shorts are negative. Weights can add up to more
+  than 100%.
+- Positions filed as short-term investment vehicles or repos are left out. Treasury
+  bills filed as debt stay in. Bonds are grouped by issuer.
+- A report older than 200 days is rejected and not cached, because EDGAR sometimes
+  serves an old filing list.
+- A report that states its swaps in shares is not used, because their value is
+  unknown. It is recognised by a whole-number notional equal to the balance.
+- A holding's ticker comes from a search on its ISIN or CUSIP. With no match,
+  `symbol` is `null` and the row has no returns.
+
+Funds that file no N-PORT have only the yfinance list. Gold trusts and Korean-listed
+ETFs have neither.
 
 ### Private access
 

@@ -36,6 +36,7 @@ from TerraFin.interface.pages.stock.data_routes import build_beta_estimate_paylo
 from TerraFin.interface.pages.stock.payloads import (
     build_company_info_payload,
     build_earnings_payload,
+    build_etf_profile_payload,
     build_filing_document_payload,
     build_filings_list_payload,
     build_financial_statement_payload,
@@ -527,6 +528,16 @@ class TerraFinAgentService:
         payload["processing"] = _full_processing(
             requested_depth="full",
             source_version="stock-company",
+            view=None,
+            frame=None,
+        )
+        return payload
+
+    def etf_profile(self, ticker: str) -> dict[str, Any]:
+        payload = build_etf_profile_payload(ticker)
+        payload["processing"] = _full_processing(
+            requested_depth="full",
+            source_version="stock-etf-profile",
             view=None,
             frame=None,
         )

@@ -13,6 +13,7 @@ import StockHeader from './components/StockHeader';
 import StockChart from './components/StockChart';
 import CompanyProfile from './components/CompanyProfile';
 import EarningsTable from './components/EarningsTable';
+import EtfHoldings from './components/EtfHoldings';
 import FcfHistoryChart from './components/FcfHistoryChart';
 import GexPanel from './components/GexPanel';
 // IncomeSankeyCard pulls in ~150KB gzipped of @nivo/sankey + @nivo/core.
@@ -401,6 +402,14 @@ const StockPage: React.FC = () => {
               )}
           </InsightCard>
         </section>
+
+        {companyInfo?.quoteType === 'ETF' ? (
+          <section>
+            <InsightCard title="Fund Holdings" subtitle="The ETF next to its listed holdings, each in its own currency">
+              <EtfHoldings ticker={ticker} />
+            </InsightCard>
+          </section>
+        ) : null}
 
         {isEquity ? (
         <section style={{ ...rowGridStyle(isNarrowLayout, 'minmax(0, 1.2fr) minmax(0, 1fr)'), height: isNarrowLayout ? undefined : 280 }}>

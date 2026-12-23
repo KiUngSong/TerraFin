@@ -50,6 +50,7 @@ Capabilities behind a feature flag are not listed here.
 | --- | --- | --- |
 | `consensus` | Forward EPS/revenue consensus, revisions, and price targets. | `GET /agent/api/consensus` |
 | `company_info` | Company profile and valuation fields for a ticker. | `GET /agent/api/company`, `terrafin-agent company` |
+| `etf_profile` | ETF fee, size and largest holdings with their 1M / 3M returns. | `GET /agent/api/etf-profile` |
 | `earnings` | Earnings history (estimate / reported / surprise) for a ticker. | `GET /agent/api/earnings`, `terrafin-agent earnings` |
 | `financials` | Financial statement table (income / balance / cashflow) for a ticker. | `GET /agent/api/financials`, `terrafin-agent financials` |
 | `sp500_dcf` | Full S&P 500 DCF valuation (scenarios, sensitivity, methods). | `GET /agent/api/sp500-dcf` |

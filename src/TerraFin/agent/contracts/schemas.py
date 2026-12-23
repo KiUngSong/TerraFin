@@ -132,6 +132,33 @@ class CompanyInfoResponse(BaseModel):
     processing: ProcessingMetadata
 
 
+class EtfHolding(BaseModel):
+    symbol: str | None = None  # null for a bond, an index or an unlisted security
+    name: str
+    weightPct: float
+    return1M: float | None = None
+    return3M: float | None = None
+    offHighPct: float | None = None
+
+
+class EtfProfileResponse(BaseModel):
+    ticker: str
+    name: str | None = None
+    category: str | None = None
+    expenseRatioPct: float | None = None
+    totalAssets: float | None = None
+    yieldPct: float | None = None
+    asOf: str | None = None  # last session the returns include
+    return1M: float | None = None
+    return3M: float | None = None
+    offHighPct: float | None = None
+    holdingsStatus: str  # "top" | "none" | "unavailable"
+    holdingsDate: str | None = None  # set when the holdings come from the fund's SEC report
+    coveragePct: float
+    holdings: list[EtfHolding]
+    processing: ProcessingMetadata
+
+
 class EarningsRecord(BaseModel):
     date: str
     # Release hour in ET — the before-open (~6-9) vs after-close (16+) signal.

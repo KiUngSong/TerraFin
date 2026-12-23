@@ -23,6 +23,25 @@ interface CompanyInfo {
   quoteType: string | null;
 }
 
+interface PricePerformance {
+  return1M: number | null;
+  return3M: number | null;
+  offHighPct: number | null;
+}
+
+export interface EtfProfile extends PricePerformance {
+  ticker: string;
+  category: string | null;
+  expenseRatioPct: number | null;
+  totalAssets: number | null;
+  yieldPct: number | null;
+  asOf: string | null;
+  holdingsStatus: 'top' | 'none' | 'unavailable';
+  holdingsDate: string | null;
+  coveragePct: number;
+  holdings: (PricePerformance & { symbol: string | null; name: string; weightPct: number })[];
+}
+
 interface EarningsRecord {
   date: string;
   epsEstimate: string;
@@ -233,6 +252,24 @@ export function useCompanyInfo(ticker: string, enabled = true) {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [enabled, ticker]);
+
+  return { data, loading, error };
+}
+
+export function useEtfProfile(ticker: string) {
+  const [data, setData] = useState<EtfProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+    fetch(`/stock/api/etf-profile?ticker=${encodeURIComponent(ticker)}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((d: EtfProfile) => setData(d))
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [ticker]);
 
   return { data, loading, error };
 }
