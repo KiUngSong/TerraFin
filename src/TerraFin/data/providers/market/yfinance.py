@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 import pandas as pd
 import yfinance as yf
+from yfinance.data import YfData
 
 from TerraFin.data.cache.policy import ttl_for
 from TerraFin.data.contracts import HistoryChunk, TimeSeriesDataFrame
@@ -232,7 +233,10 @@ def _download_frame(ticker: str, *, period: str) -> pd.DataFrame:
     # per-call module globals, so concurrent calls for different tickers race.
     # Serialize only the download (the returned frame is local afterward).
     with _YF_DOWNLOAD_LOCK:
-        frame = yf.download(ticker, period=period, auto_adjust=True, multi_level_index=False)
+        # Without a session, download swaps in a new one, and a concurrent .info or fund call can fail with a 401.
+        frame = yf.download(
+            ticker, period=period, auto_adjust=True, multi_level_index=False, session=YfData()._session
+        )
     normalized = _normalize_market_frame(frame)
     streak = _note_download_result(empty=normalized.empty)
     if not normalized.empty:
