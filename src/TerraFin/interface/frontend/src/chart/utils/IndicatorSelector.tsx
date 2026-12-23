@@ -42,6 +42,10 @@ export function getIndicatorLabel(group: string): string {
   return INDICATOR_META[group]?.label ?? group;
 }
 
+export function getIndicatorOrder(group: string): number {
+  return INDICATOR_META[group]?.order ?? 99;
+}
+
 export interface IndicatorOption {
   group: string;
   color: string;
@@ -117,7 +121,7 @@ const IndicatorSelector: React.FC<IndicatorSelectorProps> = ({ options, selected
   }, [open]);
 
   const sorted = [...options].sort(
-    (a, b) => (INDICATOR_META[a.group]?.order ?? 99) - (INDICATOR_META[b.group]?.order ?? 99)
+    (a, b) => getIndicatorOrder(a.group) - getIndicatorOrder(b.group)
   );
   const buttonLabel = 'Technical Indicator';
 
@@ -190,6 +194,7 @@ const IndicatorSelector: React.FC<IndicatorSelectorProps> = ({ options, selected
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-label={localSelected.size > 0 ? `${buttonLabel}, ${localSelected.size} selected` : buttonLabel}
         style={{
           fontFamily: FONT_FAMILY,
           padding: '5px 10px',
@@ -212,7 +217,7 @@ const IndicatorSelector: React.FC<IndicatorSelectorProps> = ({ options, selected
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
           </svg>
-        <span>{buttonLabel}</span>
+        <span className="tf-chart-tool-label">{buttonLabel}</span>
         {localSelected.size > 0 && (
           <span
             style={{

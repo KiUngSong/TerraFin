@@ -31,6 +31,9 @@ interface BottomBarProps {
   highLowAvailable?: boolean;
   showHighLow?: boolean;
   onShowHighLowChange?: (next: boolean) => void;
+  slopeAvailable?: boolean;
+  showSlope?: boolean;
+  onShowSlopeChange?: (next: boolean) => void;
 }
 
 const SeriesTags: React.FC<{ tags: SeriesTag[]; onRemove: (name: string) => void; compact?: boolean }> = ({
@@ -247,6 +250,12 @@ const HIGH_LOW_TITLES = {
   off: 'Show % from the visible high and low',
 };
 
+const SLOPE_TITLES = {
+  unavailable: 'Select a single one-line indicator, such as RSI, to see its slope',
+  on: 'Hide the slope of the indicator',
+  off: 'Show the slope of the indicator: its change per bar',
+};
+
 const BottomBar: React.FC<BottomBarProps> = ({
   isEmpty,
   priceScaleMode,
@@ -265,6 +274,9 @@ const BottomBar: React.FC<BottomBarProps> = ({
   highLowAvailable = false,
   showHighLow = false,
   onShowHighLowChange,
+  slopeAvailable = false,
+  showSlope = false,
+  onShowSlopeChange,
 }) => {
   if (compact) {
     const compactRowStyle: React.CSSProperties = {
@@ -313,6 +325,16 @@ const BottomBar: React.FC<BottomBarProps> = ({
 
           {!isEmpty ? (
             <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
+              {onShowSlopeChange ? (
+                <ToolbarToggle
+                  label="d/dt"
+                  titles={SLOPE_TITLES}
+                  available={slopeAvailable}
+                  active={showSlope}
+                  onToggle={() => onShowSlopeChange(!showSlope)}
+                  compact
+                />
+              ) : null}
               {onShowHighLowChange ? (
                 <ToolbarToggle
                   label="H/L"
@@ -358,6 +380,15 @@ const BottomBar: React.FC<BottomBarProps> = ({
         <SeriesTags tags={seriesTags} onRemove={onRemoveTag} />
         {!isEmpty ? (
           <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            {onShowSlopeChange ? (
+              <ToolbarToggle
+                label="d/dt"
+                titles={SLOPE_TITLES}
+                available={slopeAvailable}
+                active={showSlope}
+                onToggle={() => onShowSlopeChange(!showSlope)}
+              />
+            ) : null}
             {onShowHighLowChange ? (
               <ToolbarToggle
                 label="H/L"

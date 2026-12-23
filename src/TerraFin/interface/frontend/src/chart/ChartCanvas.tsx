@@ -22,6 +22,8 @@ import {
 } from './utils/chartSeries';
 import { createTooltip } from './utils/chartTooltip';
 import { createReturnsComputer } from './utils/chartReturns';
+import IndicatorReadout, { type IndicatorReadoutHandle } from './utils/IndicatorReadout';
+import { barUnit, computeSlope } from './utils/indicatorSlope';
 
 interface ChartCanvasProps {
   sessionId: string;
@@ -38,12 +40,16 @@ interface ChartCanvasProps {
   onVolumeAvailableChange?: (available: boolean) => void;
   showHighLow?: boolean;
   onHighLowAvailableChange?: (available: boolean) => void;
+  showSlope?: boolean;
+  onSlopeAvailableChange?: (available: boolean) => void;
 }
 
 const VOLUME_SERIES_KEY = '__volume_overlay__';
 const VOLUME_PRICE_SCALE_ID = 'volume';
 const VOLUME_UP_COLOR = 'rgba(38, 166, 154, 0.5)';
 const VOLUME_DOWN_COLOR = 'rgba(239, 83, 80, 0.5)';
+// Neutral, so it stands apart from the candles and every indicator color.
+const SLOPE_COLOR = '#8a929c';
 const HIGH_LINE_COLOR = '#ef5350';
 const LOW_LINE_COLOR = '#26a69a';
 // Caps the per-pan scan when the view is zoomed far out.
@@ -77,6 +83,8 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
   onVolumeAvailableChange,
   showHighLow = false,
   onHighLowAvailableChange,
+  showSlope = false,
+  onSlopeAvailableChange,
 }) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<ReturnType<typeof createChart> | null>(null);
@@ -95,6 +103,7 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
   const selectedRangeRef = useRef<RangeId | null>(selectedRange);
   const allPointsRef = useRef<Array<{ time: string }>>([]);
   const returnModeRef = useRef(false);
+  const readoutRef = useRef<IndicatorReadoutHandle>(null);
   const publishedRangeSigRef = useRef<string | null>(null);
 
   onUserScrollRef.current = onUserScroll;
@@ -185,9 +194,33 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
     onHighLowAvailableChange?.(highLowAvailable);
   }, [highLowAvailable, onHighLowAvailableChange]);
 
+  const indicatorSeries = useMemo(() => activeSeries.filter((series) => series.indicator), [activeSeries]);
+  // A slope overlay is readable for one line at a time, so it needs a single one-line indicator.
+  const slopeSource =
+    !returnMode && indicatorSeries.length === 1 && indicatorSeries[0].seriesType === 'line' ? indicatorSeries[0] : null;
+  const slopeAvailable = slopeSource != null;
+  useEffect(() => {
+    onSlopeAvailableChange?.(slopeAvailable);
+  }, [slopeAvailable, onSlopeAvailableChange]);
+  const slope = useMemo(() => (showSlope && slopeSource ? computeSlope(slopeSource) : null), [showSlope, slopeSource]);
+  const slopeSeries = useMemo<ChartSeries | null>(
+    () =>
+      slope && {
+        id: `${slope.source.id} d/dt`,
+        seriesType: 'line',
+        color: SLOPE_COLOR,
+        data: slope.data,
+        priceScaleId: 'slope',
+        indicator: true,
+        priceLevels: [{ price: 0, color: SLOPE_COLOR, title: 'd/dt' }],
+      },
+    [slope]
+  );
+
   const augmentedSeries = useMemo<ChartSeries[]>(() => {
+    const shownSeries = slopeSeries ? [...activeSeries, slopeSeries] : activeSeries;
     if (!showVolume || !volumeCandle || !volumeAvailable || returnMode) {
-      return activeSeries;
+      return shownSeries;
     }
     const candleData = volumeCandle.data as CandlestickPoint[];
     const volumeData = candleData
@@ -197,15 +230,15 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
         value: p.volume as number,
         color: p.close >= p.open ? VOLUME_UP_COLOR : VOLUME_DOWN_COLOR,
       })) as unknown as LinePoint[];
-    if (volumeData.length === 0) return activeSeries;
+    if (volumeData.length === 0) return shownSeries;
     const volumeSeries: ChartSeries = {
       id: VOLUME_SERIES_KEY,
       seriesType: 'histogram',
       data: volumeData,
       priceScaleId: VOLUME_PRICE_SCALE_ID,
     };
-    return [...activeSeries, volumeSeries];
-  }, [activeSeries, showVolume, volumeAvailable, volumeCandle, returnMode]);
+    return [...shownSeries, volumeSeries];
+  }, [activeSeries, slopeSeries, showVolume, volumeAvailable, volumeCandle, returnMode]);
 
   const seriesSpecs = useMemo(
     () => buildSeriesSpecs(augmentedSeries, { hasCandlestick, returnMode }),
@@ -236,6 +269,7 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
         textColor: themeText,
         background: { type: ColorType.Solid, color: themeBg },
         fontFamily: FONT_FAMILY,
+        panes: { separatorColor: themeBorder },
       },
       localization: { locale: 'en-US' },
       width: getContainerDimension(el.clientWidth, 400),
@@ -321,7 +355,13 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
       }
     };
 
-    chart.subscribeCrosshairMove(crosshairHandler as (param: unknown) => void);
+    chart.subscribeCrosshairMove((param) => {
+      // point.y counts from the top of its pane; the tooltip needs it from the top of the chart.
+      const above = chart.panes().slice(0, param.paneIndex ?? 0).reduce((sum, pane) => sum + pane.getHeight() + 1, 0);
+      const point = param.point && { x: param.point.x, y: param.point.y + above };
+      crosshairHandler({ ...param, point } as Parameters<typeof crosshairHandler>[0]);
+      readoutRef.current?.setHoverTime(param.point && param.time ? String(param.time) : null);
+    });
     chart.timeScale().subscribeVisibleTimeRangeChange(handleVisibleTimeRangeChange);
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -388,6 +428,7 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
         textColor: themeText,
         background: { type: ColorType.Solid, color: themeBg },
         fontFamily: FONT_FAMILY,
+        panes: { separatorColor: themeBorder },
       },
       grid: {
         vertLines: { color: themeGrid },
@@ -622,10 +663,19 @@ const ChartCanvas: React.FC<ChartCanvasProps> = ({
   }, [dateSelectionRequest, onAppliedDateSelection]);
 
   return (
-    <div
-      ref={chartContainerRef}
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-    />
+    <>
+      <div
+        ref={chartContainerRef}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+      />
+      <IndicatorReadout
+        ref={readoutRef}
+        series={indicatorSeries}
+        slope={slopeSeries}
+        slopeUnit={`${slope?.percent ? '%' : ''}/${barUnit(allPoints)}`}
+        left={!returnMode && activeSeries.some((series) => series.priceScaleId === 'left') ? 72 : 8}
+      />
+    </>
   );
 };
 

@@ -191,6 +191,20 @@ When the payload contains exactly one candlestick series, TerraFin appends:
 
 Indicator adapter source: `interface/pages/chart/indicators/adapter.py`.
 
+### Indicator readout and `d/dt`
+
+The top left of the chart lists each selected indicator with its value at the
+cursor, or at the latest bar when the cursor is off the chart.
+
+The `d/dt` button overlays the slope of the selected indicator: its change from
+one bar to the next, with a line at zero.
+
+- **When it works:** exactly one indicator is selected and it draws one line.
+  Bollinger Bands and MACD draw several, so the button stays off for them.
+- **Unit:** moving averages use % per bar. The others use their own units per
+  bar. A bar is a day, week, month or year, as the view is set.
+- **No smoothing:** RSI slopes are jagged, moving average slopes are not.
+
 ### Chart client (Python)
 
 Source: `interface/pages/chart/client.py`

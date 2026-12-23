@@ -151,6 +151,10 @@ The main responsibilities are:
 
 `ChartCanvas` owns the actual lightweight-charts instance.
 
+The `d/dt` slope is computed in the browser from the overlay data
+(`chart/utils/indicatorSlope.ts`), so the payload and the agent routes do not
+carry it.
+
 ## Agent consumers use the same optimized history path
 
 The agent layer in `agent/service/` loads and transforms market and macro

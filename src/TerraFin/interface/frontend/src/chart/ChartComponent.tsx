@@ -149,6 +149,8 @@ const ChartComponentInner = React.forwardRef<ChartComponentHandle, ChartComponen
   const [volumeAvailable, setVolumeAvailable] = useState<boolean>(false);
   const [showHighLow, setShowHighLow] = useState<boolean>(false);
   const [highLowAvailable, setHighLowAvailable] = useState<boolean>(false);
+  const [showSlope, setShowSlope] = useState<boolean>(false);
+  const [slopeAvailable, setSlopeAvailable] = useState<boolean>(false);
   const [dateSelectorOpen, setDateSelectorOpen] = useState(false);
   const [dateSelectionRequest, setDateSelectionRequest] = useState<DateSelectionRequest>(null);
   const [selectedIndicators, setSelectedIndicators] = useState<Set<string>>(DEFAULT_INDICATORS);
@@ -822,6 +824,8 @@ const ChartComponentInner = React.forwardRef<ChartComponentHandle, ChartComponen
               onVolumeAvailableChange={setVolumeAvailable}
               showHighLow={showHighLow}
               onHighLowAvailableChange={setHighLowAvailable}
+              showSlope={showSlope}
+              onSlopeAvailableChange={setSlopeAvailable}
             />
             <RiskAnalyticsPanel
               visible={riskAnalyticsOpen}
@@ -850,6 +854,9 @@ const ChartComponentInner = React.forwardRef<ChartComponentHandle, ChartComponen
         highLowAvailable={highLowAvailable}
         showHighLow={showHighLow}
         onShowHighLowChange={setShowHighLow}
+        slopeAvailable={slopeAvailable}
+        showSlope={showSlope}
+        onShowSlopeChange={setShowSlope}
       />
       <DateSelector isOpen={dateSelectorOpen} onClose={() => setDateSelectorOpen(false)} onSelect={handleDateSelect} />
     </div>

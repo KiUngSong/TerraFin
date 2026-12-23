@@ -757,10 +757,23 @@ select:focus-visible,
     min-height: 100vh;
     overflow: visible;
   }
+  /* The chart page has no content height of its own, so it stays one screen tall. */
+  .tf-app--chart {
+    height: 100dvh;
+    min-height: 0;
+  }
+  /* Clears the chart's two bottom rows. */
+  .tf-app--chart .tf-agent-widget__fab {
+    bottom: 64px !important;
+  }
   .tf-app__main {
     overflow-x: hidden;
     overflow-y: visible;
   }
+}
+@media (max-width: 600px) {
+  /* Icons only, to leave room for the other chart buttons. */
+  .tf-chart-tool-label { display: none; }
 }
 
 .tf-terminal-shell {
