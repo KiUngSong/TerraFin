@@ -12,7 +12,7 @@ const CompanyProfile: React.FC<{ info: CompanyInfo }> = ({ info }) => {
     { label: 'EPS (Forward)', value: fmt(info.forwardEps, '$') },
     {
       label: 'Dividend Yield',
-      value: info.dividendYield != null ? (info.dividendYield * 100).toFixed(2) + '%' : '-',
+      value: info.dividendYield != null ? info.dividendYield.toFixed(2) + '%' : '-',
     },
     {
       label: '52-Week Range',
