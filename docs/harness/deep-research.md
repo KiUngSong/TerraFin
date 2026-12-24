@@ -113,6 +113,19 @@ a public address, redirects included.
 - It runs on the researcher's model unless
   `TERRAFIN_AGENT_DEEPRESEARCH_REVIEW_MODEL` names another, as `provider/model`.
 
+## Structured submissions
+
+`research_submission` runs the same loop for a caller that wants data, not a
+report.
+
+- The caller supplies the system prompt, the submit tool and a `check` function.
+- `check` returns what is wrong with a submission. That goes back to the model,
+  which fixes it and submits again.
+- There is no reviewer.
+- At a cap the model gets up to two more turns to submit. If `check` still
+  refuses, or nothing is submitted, the status is `forced` and the result holds
+  the last submission, if any.
+
 ## Context
 
 Past the context cap (`..._MAX_CONTEXT_CHARS` above), the loop first drops the

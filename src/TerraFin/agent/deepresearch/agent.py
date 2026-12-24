@@ -944,6 +944,78 @@ def research(
         save(messages)
 
 
+@dataclass(frozen=True, slots=True)
+class SubmissionResult:
+    """`submission` holds the last arguments given to the submit tool, accepted or not; `status` says which."""
+
+    submission: Optional[dict[str, Any]]
+    status: str  # "accepted", "forced" (a cap hit) or "failed"
+    stop_reason: str
+    turns: int
+    tool_calls: int
+    tokens: int
+    seconds: float
+    refusals: tuple[str, ...]
+    transcript: tuple[Message, ...]
+
+
+def research_submission(
+    task: str,
+    *,
+    instructions: str,
+    submit: ToolSpec,
+    check: Callable[[Mapping[str, Any]], str],
+    model: ResearchModel,
+    toolbox: Toolbox,
+    budget: Budget,
+    progress: Callable[[str], None] = lambda _: None,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> SubmissionResult:
+    """Work on `task` under the caller's `instructions` until `check` accepts the arguments of a `submit` call.
+
+    `check` returns what is wrong, which goes back to the model, or an empty string. A refused submission counts
+    against `budget`'s tokens and seconds, not its tool calls, so cap one of those.
+    """
+    spend = _Spend()
+    loop = _Loop(model, toolbox, budget, spend, progress, cancelled)
+    messages = [Message("user", "\n\n".join(part for part in (task, toolbox.describe_documents()) if part))]
+    submission: Optional[dict[str, Any]] = None
+    refusals: list[str] = []
+
+    def result(status: str, stop: str) -> SubmissionResult:
+        return SubmissionResult(
+            submission=submission,
+            status=status,
+            stop_reason=stop,
+            turns=spend.turns,
+            tool_calls=spend.tool_calls,
+            tokens=spend.tokens,
+            seconds=spend.seconds(),
+            refusals=tuple(refusals),
+            transcript=tuple(messages),
+        )
+
+    while True:
+        try:
+            final, _, stop = loop.run(instructions, messages, submit, lambda _: None)
+        except ResearchCancelled:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a dead model ends the run with what it has
+            return result("failed", f"{type(exc).__name__}: {exc}")
+        if final is None:
+            return result("forced", stop)
+        submission = dict(final.arguments)
+        problems = check(submission)
+        if not problems:
+            return result("accepted", stop)
+        refusals.append(problems)
+        if stop != "model finished":
+            return result("forced", stop)
+        # The problems go in a user message, since an old tool result may be elided.
+        messages.append(Message("tool", "Not accepted.", call_id=final.call_id, tool_name=final.name))
+        messages.append(Message("user", f"Problems with the submission:\n{problems}"))
+
+
 def _previous_text(messages: Sequence[Message], final: Optional[ToolCall]) -> str:
     """The text of the assistant message just before the one that holds `final`, when it made no tool calls.
 
