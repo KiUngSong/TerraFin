@@ -105,7 +105,8 @@ UI chrome: a dropdown that hardcodes light grays breaks dark mode.
     - **`InsightCard` is a thin shim that delegates to `TerminalPane`**, so a
       single `.tf-pane__*` rule covers every card on every page.
     - Don't fork headers.
-    - Pass `collapseKey` to make a card fold to its header. It starts folded
+    - Pass `collapseKey` to make a card fold to its header. Every foldable page
+      section uses this, never its own toggle. It starts folded
       unless `defaultOpen`, and the choice is saved per key in `localStorage`.
 - `FunctionBar`: top nav + unified search + theme toggle + GitHub/Docs links +
   Weekly-Reports bell.

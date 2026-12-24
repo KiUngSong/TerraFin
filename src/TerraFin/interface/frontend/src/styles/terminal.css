@@ -48,6 +48,8 @@
 
 .tf-pane--collapsed {
   align-self: start;
+  box-sizing: border-box;
+  width: 100%;
   height: auto;
   min-height: 0;
 }
@@ -100,6 +102,7 @@
   background: none;
   color: inherit;
   font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -1831,6 +1834,8 @@ body {
 }
 /* Title takes priority space over the meta slot in the header row. */
 .tf-pane__title-group { flex: 1 1 auto; min-width: 0; }
+/* A tight header cuts the subtitle before it wraps the title. */
+.tf-pane__title { flex-shrink: 0; max-width: 100%; }
 
 @media (max-width: 767px) {
   /* Stack title above subtitle on mobile — otherwise the baseline row squeezes
@@ -1842,7 +1847,7 @@ body {
     gap: 2px;
   }
   .tf-pane__header { align-items: flex-start; }
-  .tf-pane__header--toggle .tf-pane__subtitle { max-width: 100%; white-space: normal; }
+  .tf-pane__subtitle { max-width: 100%; white-space: normal; }
 
   /* Touch tap targets — chrome buttons render ~24px on desktop; bump to ~40px
      on mobile so they're tappable. min-height + the elements' own flex centering

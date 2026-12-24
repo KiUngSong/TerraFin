@@ -146,7 +146,7 @@ const NewHighsSection: React.FC = () => {
   const last = bars[bars.length - 1];
 
   return (
-    <div style={{ display: 'grid', flex: '1 1 320px', minWidth: 0 }}>
+    <div style={{ display: 'grid', flex: '1 1 0', minWidth: 0 }}>
       <InsightCard
         title="52-Week Highs"
         subtitle="S&P 500 stocks at a new high each day."

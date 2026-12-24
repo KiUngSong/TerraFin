@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface TerminalPaneProps {
   title: string;
@@ -30,6 +30,8 @@ interface TerminalPaneProps {
   defaultOpen?: boolean;
   /** Replaces the subtitle while the pane is folded. */
   foldedSubtitle?: string;
+  /** Reports the fold state on mount and on every change. Pass a stable function. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 const storageKey = (key: string) => `tf-pane-open:${key}`;
@@ -72,12 +74,17 @@ const TerminalPane: React.FC<TerminalPaneProps> = ({
   collapseKey,
   defaultOpen = false,
   foldedSubtitle,
+  onOpenChange,
 }) => {
   const collapsible = Boolean(collapseKey) && !href;
   const [open, setOpen] = useState(() => !collapseKey || readOpen(collapseKey, defaultOpen));
   const [mounted, setMounted] = useState(open);
   const collapsed = collapsible && !open;
   const shownSubtitle = collapsed && foldedSubtitle ? foldedSubtitle : subtitle;
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [onOpenChange, open]);
 
   const toggle = () => {
     if (!collapseKey) return;

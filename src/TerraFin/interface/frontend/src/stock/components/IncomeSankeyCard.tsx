@@ -208,8 +208,8 @@ const IncomeSankeyCard: React.FC<IncomeSankeyCardProps> = ({
     return map;
   }, [payload]);
 
-  const headerRight = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+  const controls = (
+    <div style={controlsStyle}>
       {payload?.asOf ? (
         <span style={{ fontSize: "var(--tf-fs-xs)", color: 'var(--tf-muted)', fontWeight: 500 }}>
           {payload.period === 'quarter' ? 'Period' : 'FY'} ending {payload.asOf}
@@ -224,14 +224,8 @@ const IncomeSankeyCard: React.FC<IncomeSankeyCardProps> = ({
 
   if (error) {
     return (
-      <div style={cardStyle}>
-        <div style={cardHeaderStyle}>
-          <div>
-            <div style={cardTitleStyle}>Income Statement Flow</div>
-            <div style={cardSubtitleStyle}>Revenue → margin → earnings, Y/Y vs same period prior year</div>
-          </div>
-          {headerRight}
-        </div>
+      <div>
+        {controls}
         <div style={{ padding: '40px 16px', textAlign: 'center', color: 'var(--tf-down)', fontSize: "var(--tf-fs-base)" }}>
           {error.includes('404') || error.includes('422')
             ? 'Income statement data is not available for this ticker.'
@@ -243,14 +237,8 @@ const IncomeSankeyCard: React.FC<IncomeSankeyCardProps> = ({
 
   if (loading && !payload) {
     return (
-      <div style={cardStyle}>
-        <div style={cardHeaderStyle}>
-          <div>
-            <div style={cardTitleStyle}>Income Statement Flow</div>
-            <div style={cardSubtitleStyle}>Revenue → margin → earnings, Y/Y vs same period prior year</div>
-          </div>
-          {headerRight}
-        </div>
+      <div>
+        {controls}
         <div style={{ padding: '40px 16px', textAlign: 'center', color: 'var(--tf-muted)', fontSize: "var(--tf-fs-base)" }}>
           Loading income statement...
         </div>
@@ -261,14 +249,8 @@ const IncomeSankeyCard: React.FC<IncomeSankeyCardProps> = ({
   if (!payload || !sankeyData) return null;
 
   return (
-    <div style={cardStyle}>
-      <div style={cardHeaderStyle}>
-        <div>
-          <div style={cardTitleStyle}>Income Statement Flow</div>
-          <div style={cardSubtitleStyle}>Revenue → margin → earnings, Y/Y vs same period prior year</div>
-        </div>
-        {headerRight}
-      </div>
+    <div>
+      {controls}
 
       <div
         style={{
@@ -393,32 +375,13 @@ const IncomeSankeyCard: React.FC<IncomeSankeyCardProps> = ({
   );
 };
 
-const cardStyle: React.CSSProperties = {
-  background: 'var(--tf-bg-pane)',
-  border: '1px solid var(--tf-border)',
-  borderRadius: 'var(--tf-radius)',
-  padding: 16,
-};
-
-const cardHeaderStyle: React.CSSProperties = {
+const controlsStyle: React.CSSProperties = {
   display: 'flex',
-  alignItems: 'flex-start',
-  justifyContent: 'space-between',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
   gap: 12,
   marginBottom: 14,
   flexWrap: 'wrap',
-};
-
-const cardTitleStyle: React.CSSProperties = {
-  fontSize: "var(--tf-fs-md)",
-  fontWeight: 700,
-  color: 'var(--tf-text-strong)',
-};
-
-const cardSubtitleStyle: React.CSSProperties = {
-  fontSize: "var(--tf-fs-xs)",
-  color: 'var(--tf-muted)',
-  marginTop: 2,
 };
 
 const tooltipStyle: React.CSSProperties = {

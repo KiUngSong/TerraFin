@@ -22,6 +22,7 @@ interface InsightCardProps {
   collapseKey?: string;
   defaultOpen?: boolean;
   foldedSubtitle?: string;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const InsightCard: React.FC<InsightCardProps> = (props) => {

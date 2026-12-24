@@ -17,10 +17,9 @@ import EtfHoldings from './components/EtfHoldings';
 import FcfHistoryChart from './components/FcfHistoryChart';
 import GexPanel from './components/GexPanel';
 // IncomeSankeyCard pulls in ~150KB gzipped of @nivo/sankey + @nivo/core.
-// The card is hidden behind a toggle (collapsed by default), so the bundle
-// is split into a chunk that only loads when the user opens the toggle.
+// Its card starts folded, so the bundle is split into a chunk that only loads
+// when the card is opened.
 const IncomeSankeyCard = React.lazy(() => import('./components/IncomeSankeyCard'));
-import AdditionalFeatureToggle from './components/AdditionalFeatureToggle';
 import DartFilings from './components/DartFilings';
 import SecFilings from './components/SecFilings';
 import { useCompanyInfo, useEarnings, useFcfHistory, useGex, useIncomeSankey, type IncomeSankeyPeriod } from './useStockData';
@@ -93,7 +92,6 @@ const StockPage: React.FC = () => {
   const ticker = extractTicker();
   const [readyTicker, setReadyTicker] = React.useState<string | null>(null);
   const [isReverseDcfOpen, setIsReverseDcfOpen] = React.useState(false);
-  const [isGexOpen, setIsGexOpen] = React.useState(false);
   const [isIncomeSankeyOpen, setIsIncomeSankeyOpen] = React.useState(false);
   const { isMobile, isTabletOrBelow } = useViewportTier();
   const [stockDcfState, setStockDcfState] = React.useState<{
@@ -142,9 +140,6 @@ const StockPage: React.FC = () => {
   const showGex = !gexLoading && !gexError && gex?.available === true;
 
   React.useEffect(() => {
-    setIsReverseDcfOpen(false);
-    setIsGexOpen(false);
-    setIsIncomeSankeyOpen(false);
     setSankeyPeriod('quarter');
   }, [ticker]);
 
@@ -194,7 +189,7 @@ const StockPage: React.FC = () => {
       selection: {
         ticker,
         panelsEnabled,
-        reverseDcfOpen: isReverseDcfOpen,
+        reverseDcfOpen: isEquity && isReverseDcfOpen,
         fcfCandidates,
         autoSelectedFcfSource,
         ttmFcfPerShare,
@@ -226,7 +221,7 @@ const StockPage: React.FC = () => {
     return () => {
       void clearAgentViewContextSource('stock-page');
     };
-  }, [companyInfo, earnings.length, earningsLoading, fcfHistory, fcfHistoryError, fcfHistoryLoading, infoError, infoLoading, isReverseDcfOpen, panelsEnabled, ticker]);
+  }, [companyInfo, earnings.length, earningsLoading, fcfHistory, fcfHistoryError, fcfHistoryLoading, infoError, infoLoading, isEquity, isReverseDcfOpen, panelsEnabled, ticker]);
 
   const [localTicker, setLocalTicker] = React.useState('');
   if (!ticker) {
@@ -438,16 +433,12 @@ const StockPage: React.FC = () => {
         ) : null}
 
         {isEquity ? (
-          <AdditionalFeatureToggle
+          <InsightCard
             title="Income Statement Flow"
-            subtitle="Sankey diagram of revenue → margin → earnings, Y/Y vs same period prior year. Click to load."
-            open={isIncomeSankeyOpen}
-            onToggle={() => setIsIncomeSankeyOpen((current) => !current)}
-          />
-        ) : null}
-
-        {isEquity && isIncomeSankeyOpen ? (
-          <section>
+            subtitle="Revenue to margin to earnings, against the same period a year earlier."
+            collapseKey="stock-income-flow"
+            onOpenChange={setIsIncomeSankeyOpen}
+          >
             <React.Suspense fallback={<div style={{ padding: 16, color: 'var(--tf-muted)', fontSize: "var(--tf-fs-base)" }}>Loading diagram...</div>}>
               <IncomeSankeyCard
                 payload={incomeSankey}
@@ -457,7 +448,7 @@ const StockPage: React.FC = () => {
                 onPeriodChange={setSankeyPeriod}
               />
             </React.Suspense>
-          </section>
+          </InsightCard>
         ) : null}
 
         {isEquity ? (
@@ -505,69 +496,41 @@ const StockPage: React.FC = () => {
         ) : null}
 
         {isEquity ? (
-          <AdditionalFeatureToggle
+          <InsightCard
             title="Reverse DCF"
-            subtitle={`Market-implied growth assumptions for ${ticker}. Open this only when you want the extra valuation tool.`}
-            open={isReverseDcfOpen}
-            onToggle={() => setIsReverseDcfOpen((current) => !current)}
-          />
-        ) : null}
-
-        {isEquity && isReverseDcfOpen ? (
-          <section style={rowGridStyle(isNarrowLayout, 'minmax(420px, 1.08fr) minmax(0, 1fr)')}>
-            <InsightCard
-              title="Reverse DCF"
-              subtitle={`Market-implied growth assumptions for ${ticker}.`}
-              fillContent
-              minHeight={420}
-              allowOverflow
-            >
-              <ReverseDcfWorkbench
-                endpoint={`/stock/api/reverse-dcf?ticker=${encodeURIComponent(ticker)}`}
-                betaEndpoint={`/stock/api/beta-estimate?ticker=${encodeURIComponent(ticker)}`}
-                symbolLabel={ticker}
-                defaultCurrentPrice={companyInfo?.currentPrice ?? null}
-                defaultBeta={companyInfo?.beta ?? null}
-                onValuationStateChange={setReverseDcfState}
-              />
-            </InsightCard>
-
-            <InsightCard
-              title="Reverse DCF Result"
-              subtitle="Growth rate required to justify the current market price."
-              fillContent
-              minHeight={420}
-              allowOverflow
-            >
-              <ReverseDcfPanel
-                payload={reverseDcfState.payload}
-                loading={reverseDcfState.loading}
-                error={reverseDcfState.error}
-              />
-            </InsightCard>
-          </section>
+            subtitle={`Growth rate the current ${ticker} price implies.`}
+            collapseKey="stock-reverse-dcf"
+            onOpenChange={setIsReverseDcfOpen}
+            allowOverflow
+          >
+            {isReverseDcfOpen ? (
+              <div style={rowGridStyle(isNarrowLayout, 'minmax(420px, 1.08fr) minmax(0, 1fr)')}>
+                <ReverseDcfWorkbench
+                  endpoint={`/stock/api/reverse-dcf?ticker=${encodeURIComponent(ticker)}`}
+                  betaEndpoint={`/stock/api/beta-estimate?ticker=${encodeURIComponent(ticker)}`}
+                  symbolLabel={ticker}
+                  defaultCurrentPrice={companyInfo?.currentPrice ?? null}
+                  defaultBeta={companyInfo?.beta ?? null}
+                  onValuationStateChange={setReverseDcfState}
+                />
+                <ReverseDcfPanel
+                  payload={reverseDcfState.payload}
+                  loading={reverseDcfState.loading}
+                  error={reverseDcfState.error}
+                />
+              </div>
+            ) : null}
+          </InsightCard>
         ) : null}
 
         {showGex ? (
-          <AdditionalFeatureToggle
-            title="Gamma Exposure (delayed)"
-            subtitle={`Dealer GEX snapshot for ${ticker} from Cboe delayed quotes. Long/short gamma regime, zero-gamma strike, call/put walls.`}
-            open={isGexOpen}
-            onToggle={() => setIsGexOpen((current) => !current)}
-          />
-        ) : null}
-
-        {showGex && isGexOpen ? (
-          <section>
-            <InsightCard
-              title="Gamma Exposure (delayed)"
-              subtitle={`Cboe delayed-quote chain. Updated on each page load.`}
-              fillContent
-              allowOverflow
-            >
-              <GexPanel payload={gex} loading={gexLoading} error={gexError} />
-            </InsightCard>
-          </section>
+          <InsightCard
+            title="Gamma Exposure"
+            subtitle={`Dealer gamma for ${ticker} from delayed Cboe quotes.`}
+            collapseKey="stock-gex"
+          >
+            <GexPanel payload={gex} loading={gexLoading} error={gexError} />
+          </InsightCard>
         ) : null}
 
         {isEquity && isKrx && !hideDartFilings ? (

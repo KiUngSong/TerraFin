@@ -263,7 +263,8 @@ const MarketInsightsPage: React.FC = () => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+        {/* The pair stacks and splits (1.2 to 1) together with the row above. */}
+        <div style={{ display: isNarrowLayout ? 'grid' : 'flex', gap: 16 }}>
           <SectorStrengthSection />
           <NewHighsSection />
         </div>
@@ -427,28 +428,18 @@ const MarketInsightsPage: React.FC = () => {
           </div>
         </InsightCard>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: isNarrowLayout ? '1fr' : '1fr 1fr',
-            gap: 16,
-            alignItems: 'stretch',
-          }}
-        >
-          {!gexLoading && !gexError && gexData?.available === true ? (
-            <SpxGexSnapshotCard data={gexData} loading={gexLoading} error={gexError} />
-          ) : null}
+        {!gexLoading && !gexError && gexData?.available === true ? (
+          <SpxGexSnapshotCard data={gexData} loading={gexLoading} error={gexError} />
+        ) : null}
 
-          <InsightCard
-            title="S&P 500 DCF"
-            collapseKey="insights-sp500-dcf"
-            subtitle="Year-end target valuation range for the S&P 500."
-            fillContent
-            allowOverflow
-          >
-            <DcfWorkbench mode="index" endpoint="/market-insights/api/dcf/sp500" />
-          </InsightCard>
-        </div>
+        <InsightCard
+          title="S&P 500 DCF"
+          collapseKey="insights-sp500-dcf"
+          subtitle="Year-end target valuation range for the S&P 500."
+          allowOverflow
+        >
+          <DcfWorkbench mode="index" endpoint="/market-insights/api/dcf/sp500" />
+        </InsightCard>
       </main>
     </div>
   );

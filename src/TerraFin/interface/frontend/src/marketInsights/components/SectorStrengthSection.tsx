@@ -268,7 +268,7 @@ const SectorStrengthSection: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'grid', flex: '1.8 1 626px', minWidth: 0 }}>
+    <div style={{ display: 'grid', flex: '1.2 1 0', minWidth: 'min(100%, 626px)' }}>
       <InsightCard
         title="Sector Strength"
         collapseKey="insights-sector-strength"

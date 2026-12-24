@@ -445,7 +445,7 @@ content scrolls inside the cards rather than expanding them.
 | 1 | **Market Chart** (price history + indicators) | **Overview & Valuation** (company profile, price context, key metrics) |
 | 2 *(capped at 280px desktop)* | **Earnings History** (EPS estimate / reported / surprise table, vertical scroll) | **FCF / Share History** (annual FCF/share bars, latest-TTM right-gutter callout, 3yr-Avg dashed reference line) |
 | 3 | **DCF Valuation** (input form + Projected FCF chart at the bottom) | **DCF Valuation Result** (intrinsic value tiles, sensitivity heatmap, projection table) |
-| 4 | **Reverse DCF** *(toggled, collapsed by default)* — when expanded, shows input + result side-by-side mirroring Row 3. The Reverse DCF Result card carries its own Projected FCF chart at the bottom. |
+| 4 | **Reverse DCF** *(one card, folded until opened, and the choice is remembered)*: input and result side by side, with its own Projected FCF chart under the result. |
 | 5 | **SEC Filings** (US-listed issuers only; auto-hidden otherwise), or **DART Filings** for KRX tickers. |
 
 An ETF shows row 1 and a **Fund Holdings** card instead of rows 2 to 5. When the usual
@@ -482,7 +482,7 @@ The forward-DCF input card hosts:
     - In bar mode with multi-scenario data, each base bar carries a vertical
       whisker from bear to bull with colored end-caps so the scenario spread
       is visible.
-    - The Reverse DCF Result card uses the same component (single-scenario,
+    - The Reverse DCF result uses the same component (single-scenario,
       implied-schedule label).
 
 ### FCF / Share History chart
