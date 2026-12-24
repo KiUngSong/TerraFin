@@ -1,0 +1,2 @@
+import{H as e,j as i,q as n}from"./index.D0hOfzqv.js";import{a,t}from"./ChartComponent.DcVbe-jV.js";var r=n(e()),o=i(),s=()=>{let e=r.useRef(function(){try{let e=new URLSearchParams(window.location.search).get(`sessionId`);if(e)return e}catch{}return a(`chart-page`)}());return o.jsx(t,{sessionId:e.current})};export{s as default};
+//# sourceMappingURL=ChartPage.Bhct1Jrd.js.map

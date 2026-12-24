@@ -1,0 +1,2 @@
+import{F as e,H as t,j as n}from"./index.D0hOfzqv.js";t();var r=n(),i=()=>{let t=e(e=>e.agentActivity);return t===`idle`?null:r.jsxs(`div`,{className:`tf-statusbar`,role:`status`,"aria-live":`off`,children:[r.jsxs(`span`,{className:`tf-statusbar__led tf-statusbar__led--${t}`,title:`agent: ${t}`,children:[`agent `,t]}),r.jsx(`span`,{className:`tf-statusbar__spacer`})]})};export{i as default};
+//# sourceMappingURL=StatusBar.D4hSXJDr.js.map

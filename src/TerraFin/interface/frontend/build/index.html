@@ -1,1 +1,30 @@
-<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>TerraFin Terminal</title><link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"/><style>body,html{margin:0;padding:0;min-height:100%}body,html{overflow-x:hidden;max-width:100%}#root{display:block;width:100%;max-width:100%;min-height:100%;overflow-x:hidden}</style><script defer="defer" src="/static/js/main.46304880.js"></script><link href="/static/css/main.de13496c.css" rel="stylesheet"></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div><script>try{var s=JSON.parse(localStorage.getItem("terrafin.terminal")),t=s&&s.state&&s.state.theme;"light"!==t&&"dark"!==t||document.documentElement.setAttribute("data-theme",t)}catch(t){}</script></body></html>
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TerraFin Terminal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <style>html,body{max-width:100%;min-height:100%;margin:0;padding:0;overflow-x:hidden}#root{width:100%;max-width:100%;min-height:100%;display:block;overflow-x:hidden}</style>
+    <script type="module" crossorigin src="/static/js/index.D0hOfzqv.js"></script>
+    <link rel="stylesheet" crossorigin href="/static/css/index.CtgU_L3W.css">
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+    <script>
+      // Apply persisted theme before first paint so a full-reload nav never
+      // flashes dark when the user chose light.
+      try {
+        var s = JSON.parse(localStorage.getItem('terrafin.terminal'));
+        var t = s && s.state && s.state.theme;
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
+  </body>
+</html>
