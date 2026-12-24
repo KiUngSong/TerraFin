@@ -22,11 +22,8 @@ COMPONENT_DIR="${SCRIPT_DIR}/frontend"
 echo -e "${INFO}Building TerraFin frontend bundle..."
 cd "$COMPONENT_DIR"
 
-# Install dependencies if node_modules doesn't exist
-if [ ! -d "node_modules" ]; then
-    echo -e "${INFO}Installing dependencies..."
-    npm install
-fi
+echo -e "${INFO}Installing dependencies..."
+npm install
 
 # Build the component
 echo -e "${INFO}Building React component..."

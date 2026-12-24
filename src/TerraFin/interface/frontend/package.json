@@ -6,49 +6,35 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
-    "@fullcalendar/core": "^6.1.20",
-    "@fullcalendar/daygrid": "^6.1.20",
-    "@fullcalendar/interaction": "^6.1.20",
-    "@fullcalendar/list": "^6.1.20",
-    "@fullcalendar/react": "^6.1.20",
+    "@fullcalendar/core": "^6.1.22",
+    "@fullcalendar/daygrid": "^6.1.22",
+    "@fullcalendar/interaction": "^6.1.22",
+    "@fullcalendar/list": "^6.1.22",
+    "@fullcalendar/react": "^6.1.22",
     "@nivo/core": "^0.99.0",
     "@nivo/sankey": "^0.99.0",
-    "date-fns-tz": "^3.2.0",
-    "lightweight-charts": "^5.1.0",
-    "react": "^19.2.4",
+    "lightweight-charts": "^5.4.0",
+    "react": "^19.3.1",
     "react-datepicker": "^9.1.0",
-    "react-dom": "^19.2.4",
+    "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "zustand": "^5.0.14"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@types/react": "^19.2.14",
+    "@types/react": "^19.3.4",
     "@types/react-datepicker": "^7.0.0",
-    "@types/react-dom": "^19.2.3",
-    "patch-package": "^8.0.1",
-    "puppeteer": "^24.40.0",
-    "react-scripts": "^5.0.1",
-    "typescript": "^4.9.5"
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "puppeteer": "^26.3.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "smoke:responsive": "node scripts/responsive-smoke.js",
-    "postinstall": "patch-package",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
+    "start": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "smoke:responsive": "node scripts/responsive-smoke.js"
   }
 }

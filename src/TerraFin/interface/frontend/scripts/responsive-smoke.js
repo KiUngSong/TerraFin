@@ -56,10 +56,6 @@ async function main() {
       await page.setViewport({ width: viewport.width, height: viewport.height, deviceScaleFactor: 1 });
       await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await page.waitForSelector('main', { timeout: 20000 });
-      await page.waitForFunction(
-        () => Boolean(document.querySelector('header') && document.querySelector('main')),
-        { timeout: 20000 }
-      );
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
       const result = await page.evaluate(() => {

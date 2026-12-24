@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { readResearchReport } from './researchReport';
 
 // The shape run_deep_research returns: ResearchResult.to_payload plus question, title, status, documents, usage.

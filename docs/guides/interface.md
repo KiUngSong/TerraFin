@@ -739,6 +739,9 @@ frontend itself.
 
 ### Building from source
 
+Vite builds the frontend and needs Node.js 22.12 or newer (not 23 or 25). `npm test` runs the
+frontend tests.
+
 ```bash
 cd src/TerraFin/interface/frontend
 npm install
