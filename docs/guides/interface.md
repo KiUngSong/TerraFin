@@ -740,7 +740,7 @@ frontend itself.
 ### Building from source
 
 Vite builds the frontend and needs Node.js 22.12 or newer (not 23 or 25). `npm test` runs the
-frontend tests.
+frontend tests. The build supports Safari 15.4 and newer.
 
 Wrap every app URL in `withBase()` from `src/shared/basePath.ts`, and read the current page with
 `appPath()`, so the frontend keeps working under `TERRAFIN_BASE_PATH`. A test catches the common mistakes.

@@ -1,6 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import type { Extension } from 'mdast-util-from-markdown';
+import type { Processor } from 'unified';
 import { AgentShellDrawer } from './layout';
 import { capturedMemoryRow, focusTicker } from './memory';
 import { MemoryDrawer } from './MemoryDrawer';
@@ -242,12 +244,32 @@ const DEFAULT_PROMPTS = [
   'Review the current setup and tell me what deserves a second look.',
 ];
 
+const HAS_LOOKBEHIND = (() => {
+  try {
+    return new RegExp('(?<!a)b').test('b');
+  } catch {
+    return false;
+  }
+})();
+
+// Safari before 16.4 has no regex lookbehind, which remark-gfm's second link pass needs.
+// Its parser has already linked URLs by then, except inside square brackets, so those browsers skip the pass.
+function remarkGfmCompat(this: Processor) {
+  remarkGfm.call(this);
+  if (!HAS_LOOKBEHIND) {
+    const { fromMarkdownExtensions = [] } = this.data() as { fromMarkdownExtensions?: (Extension | Extension[])[] };
+    fromMarkdownExtensions.flat().forEach((extension) => {
+      delete extension.transforms;
+    });
+  }
+}
+
 // Renders the agent's markdown. A research report is model text written from
 // web pages too, so it goes through the same link and image guards.
 const AgentMarkdown = ({ content }: { content: string }) => (
   <div className="tf-agent-message__body tf-agent-message__body--md">
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={[remarkGfmCompat]}
       components={{
         a: ({ node, ...props }) => (
           // Without this the first citation click replaces the document,
