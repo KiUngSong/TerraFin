@@ -8,6 +8,7 @@ import { SP500_DCF_FORM_PRESET, Sp500DcfFormPreset, Sp500YearAssumptionFormValue
 import { BetaEstimatePayload, DcfValuationPayload } from './types';
 import { useBetaEstimate } from './useBetaEstimate';
 import { DcfFetchRequest, useDcfValuation } from './useDcfValuation';
+import { appPath } from '../shared/basePath';
 
 type FcfBaseSource = 'auto' | '3yr_avg' | 'ttm' | 'latest_annual';
 
@@ -130,9 +131,9 @@ const DcfWorkbench: React.FC<{
   }, [data, error, hasValuationState, loading, onValuationStateChange]);
 
   React.useEffect(() => {
-    const route = `${window.location.pathname}${window.location.search}`;
-    const pageType = inferViewContextPageType(window.location.pathname);
-    const contextSource = buildDcfContextSource(mode, window.location.pathname);
+    const route = `${appPath()}${window.location.search}`;
+    const pageType = inferViewContextPageType(appPath());
+    const contextSource = buildDcfContextSource(mode, appPath());
     const label = symbolLabel || (mode === 'index' ? 'S&P 500' : 'Stock');
     const stockSummary =
       mode === 'stock'
@@ -216,7 +217,7 @@ const DcfWorkbench: React.FC<{
   ]);
 
   React.useEffect(() => {
-    const contextSource = buildDcfContextSource(mode, window.location.pathname);
+    const contextSource = buildDcfContextSource(mode, appPath());
     return () => {
       void clearAgentViewContextSource(contextSource);
     };

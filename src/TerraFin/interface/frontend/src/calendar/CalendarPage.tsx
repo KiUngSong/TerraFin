@@ -11,6 +11,7 @@ import { CATEGORY_COLORS } from "./constants";
 import type { CalendarEvent, EventCategory } from "./types";
 import { useCalendarEvents } from "./useCalendarEvents";
 import "./calendar.css";
+import { withBase } from "../shared/basePath";
 
 const allCategories: EventCategory[] = ["earning", "macro"];
 
@@ -88,7 +89,7 @@ const CalendarPage: React.FC = () => {
   // the desktop FC click both go through this so neither drops the POST).
   const selectEvent = (event: CalendarEvent) => {
     setSelectedEvent(event);
-    void fetch("/calendar/api/selection", {
+    void fetch(withBase("/calendar/api/selection"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ eventId: event.id, month, year }),

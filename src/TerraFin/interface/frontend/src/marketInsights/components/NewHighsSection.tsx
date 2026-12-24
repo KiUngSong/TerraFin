@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import InsightCard from '../../terminal/components/InsightCard';
+import { withBase } from '../../shared/basePath';
 
 interface Day {
   date: string;
@@ -97,7 +98,7 @@ const SectorHighs: React.FC<{ group: NewHighsGroup }> = ({ group }) => {
         {shown.map((ticker) => (
           <a
             key={ticker}
-            href={`/stock/${encodeURIComponent(ticker)}`}
+            href={withBase(`/stock/${encodeURIComponent(ticker)}`)}
             style={{ color: 'var(--tf-amber)', textDecoration: 'none' }}
           >
             {ticker}
@@ -125,7 +126,7 @@ const NewHighsSection: React.FC = () => {
   const [hovered, setHovered] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch('/market-insights/api/new-highs')
+    fetch(withBase('/market-insights/api/new-highs'))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then(setData)
       .catch(() => setData(null));
@@ -176,7 +177,7 @@ const NewHighsSection: React.FC = () => {
             <DailyBars days={bars} average={average} active={active} onActive={setHovered} />
             <div style={{ ...NOTE, display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
               <span>{shortDate(bars[0].date)}</span>
-              <a href="/market-insights?ticker=52-Week%20Highs" style={{ color: 'var(--tf-amber)', textDecoration: 'none' }}>
+              <a href={withBase('/market-insights?ticker=52-Week%20Highs')} style={{ color: 'var(--tf-amber)', textDecoration: 'none' }}>
                 Full history
               </a>
               <span>{shortDate(last.date)}</span>

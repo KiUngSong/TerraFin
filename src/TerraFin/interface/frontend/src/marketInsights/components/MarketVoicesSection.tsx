@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
 import InsightCard from '../../terminal/components/InsightCard';
+import { withBase } from '../../shared/basePath';
 
 interface MarketVoiceEntry {
   slug: string;
@@ -39,7 +40,7 @@ const MarketVoicesSection: React.FC = () => {
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/market-insights/api/market-voices')
+    fetch(withBase('/market-insights/api/market-voices'))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
       .then((d: { views: MarketVoiceEntry[]; summary: MarketVoicesSummary }) => {
         setViews(d.views || []);

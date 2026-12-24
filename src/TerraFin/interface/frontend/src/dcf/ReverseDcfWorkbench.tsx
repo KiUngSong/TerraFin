@@ -4,6 +4,7 @@ import InfoHint from './InfoHint';
 import { BetaEstimatePayload, ReverseDcfPayload } from './types';
 import { useBetaEstimate } from './useBetaEstimate';
 import { DcfFetchRequest, useDcfValuation } from './useDcfValuation';
+import { appPath } from '../shared/basePath';
 
 type GrowthProfileKey = 'high_growth' | 'early_maturity' | 'fully_mature';
 
@@ -100,9 +101,9 @@ const ReverseDcfWorkbench: React.FC<{
   }, [data, error, hasValuationState, loading, onValuationStateChange]);
 
   React.useEffect(() => {
-    const route = `${window.location.pathname}${window.location.search}`;
-    const pageType = inferViewContextPageType(window.location.pathname);
-    const contextSource = buildReverseDcfContextSource(window.location.pathname);
+    const route = `${appPath()}${window.location.search}`;
+    const pageType = inferViewContextPageType(appPath());
+    const contextSource = buildReverseDcfContextSource(appPath());
     const label = symbolLabel || 'Stock';
     void publishAgentViewContext({
       source: contextSource,
@@ -165,7 +166,7 @@ const ReverseDcfWorkbench: React.FC<{
   ]);
 
   React.useEffect(() => {
-    const contextSource = buildReverseDcfContextSource(window.location.pathname);
+    const contextSource = buildReverseDcfContextSource(appPath());
     return () => {
       void clearAgentViewContextSource(contextSource);
     };

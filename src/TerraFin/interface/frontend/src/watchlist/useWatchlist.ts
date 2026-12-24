@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { withBase } from '../shared/basePath';
 
 export interface WatchlistItem {
   symbol: string;
@@ -22,7 +23,7 @@ interface WatchlistResponse {
   monitorEnabled?: boolean;
 }
 
-const WATCHLIST_ENDPOINT = '/terminal/api/watchlist';
+const WATCHLIST_ENDPOINT = withBase('/terminal/api/watchlist');
 
 interface ParsedWatchlistResponse {
   items: WatchlistItem[];

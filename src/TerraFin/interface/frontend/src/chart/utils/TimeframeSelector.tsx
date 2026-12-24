@@ -4,6 +4,7 @@ import { chartRequest } from '../api';
 import { DAYS_OPTIONS, FONT_FAMILY, VIEW_LETTER } from '../constants';
 import { dropdownBelowAnchorLeft } from '../../shared/positioningUtils';
 import type { ChartHistoryBySeries, ChartSnapshot } from '../types';
+import { withBase } from '../../shared/basePath';
 
 interface TimeframeSelectorProps {
   sessionId: string;
@@ -91,7 +92,7 @@ const TimeframeSelector: React.FC<TimeframeSelectorProps> = ({
     setPendingView(view);
     setDropdownOpen(false);
 
-    chartRequest('/chart/api/chart-view', sessionId, {
+    chartRequest(withBase('/chart/api/chart-view'), sessionId, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ view }),

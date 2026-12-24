@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { withBase } from '../shared/basePath';
 
 interface CompanyInfo {
   ticker: string;
@@ -222,7 +223,7 @@ export function useGex(ticker: string, enabled = true) {
     }
     setLoading(true);
     setError(null);
-    fetch(`/stock/api/gex?ticker=${encodeURIComponent(ticker)}`)
+    fetch(withBase(`/stock/api/gex?ticker=${encodeURIComponent(ticker)}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d) => setData(d))
       .catch((e) => setError(e.message))
@@ -246,7 +247,7 @@ export function useCompanyInfo(ticker: string, enabled = true) {
     }
     setLoading(true);
     setError(null);
-    fetch(`/stock/api/company-info?ticker=${encodeURIComponent(ticker)}`)
+    fetch(withBase(`/stock/api/company-info?ticker=${encodeURIComponent(ticker)}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d) => setData(d))
       .catch((e) => setError(e.message))
@@ -264,7 +265,7 @@ export function useEtfProfile(ticker: string) {
   useEffect(() => {
     setLoading(true);
     setError(null);
-    fetch(`/stock/api/etf-profile?ticker=${encodeURIComponent(ticker)}`)
+    fetch(withBase(`/stock/api/etf-profile?ticker=${encodeURIComponent(ticker)}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((d: EtfProfile) => setData(d))
       .catch((e) => setError(e.message))
@@ -288,7 +289,7 @@ export function useEarnings(ticker: string, enabled = true) {
     }
     setLoading(true);
     setError(null);
-    fetch(`/stock/api/earnings?ticker=${encodeURIComponent(ticker)}`)
+    fetch(withBase(`/stock/api/earnings?ticker=${encodeURIComponent(ticker)}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d) => setData(d.earnings || []))
       .catch((e) => setError(e.message))
@@ -312,7 +313,7 @@ export function useFcfHistory(ticker: string, years = 10, enabled = true) {
     }
     setLoading(true);
     setError(null);
-    fetch(`/stock/api/fcf-history?ticker=${encodeURIComponent(ticker)}&years=${years}`)
+    fetch(withBase(`/stock/api/fcf-history?ticker=${encodeURIComponent(ticker)}&years=${years}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d: FcfHistoryResponse) => setData(d))
       .catch((e) => setError(e.message))
@@ -342,7 +343,7 @@ export function useIncomeSankey(
     setError(null);
     // Period flip swaps the visible dataset — keep the stale frame visible
     // until the new one arrives so the card doesn't collapse mid-toggle.
-    fetch(`/stock/api/income-sankey?ticker=${encodeURIComponent(ticker)}&period=${period}`)
+    fetch(withBase(`/stock/api/income-sankey?ticker=${encodeURIComponent(ticker)}&period=${period}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d: IncomeSankeyResponse) => setData(d))
       .catch((e) => setError(e.message))
@@ -367,7 +368,7 @@ export function useFilings(ticker: string, enabled = true) {
     setLoading(true);
     setError(null);
     // The server's card window, the same one the DART card uses.
-    fetch(`/stock/api/filings?ticker=${encodeURIComponent(ticker)}&window=true`)
+    fetch(withBase(`/stock/api/filings?ticker=${encodeURIComponent(ticker)}&window=true`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d: FilingsListResponse) => setData(d))
       .catch((e) => setError(e.message))
@@ -398,7 +399,7 @@ export function useFilingDocument(
     setLoading(true);
     setError(null);
     const qs = new URLSearchParams({ ticker, accession, primaryDocument, form });
-    fetch(`/stock/api/filing-document?${qs.toString()}`)
+    fetch(withBase(`/stock/api/filing-document?${qs.toString()}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d: FilingDocument) => setData(d))
       .catch((e) => setError(e.message))
@@ -422,7 +423,7 @@ export function useDartFilings(ticker: string) {
     }
     setLoading(true);
     setError(null);
-    fetch(`/stock/api/dart-filings?ticker=${encodeURIComponent(ticker)}`)
+    fetch(withBase(`/stock/api/dart-filings?ticker=${encodeURIComponent(ticker)}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d: DartFilingsListResponse) => setData(d))
       .catch((e) => setError(e.message))
@@ -447,7 +448,7 @@ export function useDartFilingDocument(ticker: string, rceptNo: string | null) {
     setLoading(true);
     setError(null);
     const qs = new URLSearchParams({ ticker, rceptNo });
-    fetch(`/stock/api/dart-filing-document?${qs.toString()}`)
+    fetch(withBase(`/stock/api/dart-filing-document?${qs.toString()}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d: DartFilingDocument) => setData(d))
       .catch((e) => setError(e.message))
@@ -466,7 +467,7 @@ export function useChartOHLCV(ticker: string) {
     if (!ticker) return;
     setLoading(true);
     setError(null);
-    fetch(`/agent/api/market-data?ticker=${encodeURIComponent(ticker)}`)
+    fetch(withBase(`/agent/api/market-data?ticker=${encodeURIComponent(ticker)}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((d) => setData(d.data || []))
       .catch((e) => setError(e.message))

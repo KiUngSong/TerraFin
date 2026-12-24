@@ -5,10 +5,10 @@ from typing import Any, Literal
 
 import pandas as pd
 from fastapi import APIRouter, Body, Request
-from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from TerraFin.data.contracts.dataframes import TimeSeriesDataFrame
+from TerraFin.interface.core.frontend_assets import index_response
 from TerraFin.interface.pages.chart.chart_view import apply_view
 from TerraFin.interface.pages.chart.formatters import (
     build_multi_payload_from_items,
@@ -644,7 +644,7 @@ def add_single_series_chart_progressive(
     return snapshot, True, token
 
 
-def create_chart_router(build_dir: Path) -> APIRouter:
+def create_chart_router(build_dir: Path, base_path: str = "") -> APIRouter:
     router = APIRouter()
 
     @router.get(f"{CHART_API_PATH}/chart-data", response_model=ChartDataResponse)
@@ -1026,10 +1026,6 @@ def create_chart_router(build_dir: Path) -> APIRouter:
     @router.get(CHART_PATH)
     @router.get(f"{CHART_PATH}/")
     def chart_index():
-        html = (build_dir / "index.html").read_text()
-        return HTMLResponse(
-            content=html,
-            headers={"Cache-Control": "no-cache"},
-        )
+        return index_response(build_dir, base_path)
 
     return router

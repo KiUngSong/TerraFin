@@ -1,21 +1,19 @@
 from pathlib import Path
 
 from fastapi import APIRouter
-from fastapi.responses import FileResponse
+
+from TerraFin.interface.core.frontend_assets import index_response
 
 
 WATCHLIST_PATH = "/watchlist"
 
 
-def create_watchlist_router(build_dir: Path) -> APIRouter:
+def create_watchlist_router(build_dir: Path, base_path: str = "") -> APIRouter:
     router = APIRouter()
 
     @router.get(WATCHLIST_PATH)
     @router.get(f"{WATCHLIST_PATH}/")
     def watchlist_index():
-        return FileResponse(
-            build_dir / "index.html",
-            headers={"Cache-Control": "no-cache"},
-        )
+        return index_response(build_dir, base_path)
 
     return router

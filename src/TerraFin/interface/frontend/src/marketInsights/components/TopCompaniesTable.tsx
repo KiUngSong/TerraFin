@@ -1,4 +1,5 @@
 import React from 'react';
+import { withBase } from '../../shared/basePath';
 
 interface Company {
   rank: number;
@@ -53,14 +54,14 @@ const TopCompaniesTable: React.FC<TopCompaniesTableProps> = ({ companies, height
         {companies.map((c) => (
           <tr
             key={c.ticker}
-            onClick={() => { window.location.href = `/stock/${encodeURIComponent(c.ticker)}`; }}
+            onClick={() => { window.location.href = withBase(`/stock/${encodeURIComponent(c.ticker)}`); }}
             style={{ cursor: 'pointer' }}
             title={`Open ${c.ticker}`}
           >
             <td style={{ ...TD, color: 'var(--tf-muted)' }}>{c.rank}</td>
             <td style={TD}>
               <a
-                href={`/stock/${encodeURIComponent(c.ticker)}`}
+                href={withBase(`/stock/${encodeURIComponent(c.ticker)}`)}
                 onClick={(e) => e.stopPropagation()}
                 style={{ color: 'var(--tf-amber)', fontWeight: 600, textDecoration: 'none' }}
               >

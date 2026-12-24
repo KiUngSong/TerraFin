@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { withBase } from "../../shared/basePath";
 
 interface CatalystEvent {
   id: string;
@@ -42,7 +43,7 @@ const UpcomingCatalysts: React.FC = () => {
     const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     Promise.all(
       months.map((m) =>
-        fetch(`/calendar/api/events?month=${m.getMonth() + 1}&year=${m.getFullYear()}`).then((res) =>
+        fetch(withBase(`/calendar/api/events?month=${m.getMonth() + 1}&year=${m.getFullYear()}`)).then((res) =>
           res.ok ? res.json() : Promise.reject(new Error(`${res.status}`)),
         ),
       ),
@@ -77,7 +78,7 @@ const UpcomingCatalysts: React.FC = () => {
           return (
             <a
               key={event.id}
-              href="/calendar"
+              href={withBase('/calendar')}
               className="tf-table__row"
               title={event.title}
             >

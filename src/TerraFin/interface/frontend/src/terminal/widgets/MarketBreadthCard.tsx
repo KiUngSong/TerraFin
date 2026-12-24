@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import InfoHint from '../../dcf/InfoHint';
 import { EYEBROW_STYLE } from './stackStyles';
+import { withBase } from '../../shared/basePath';
 
 interface BreadthMetric {
   label: string;
@@ -20,7 +21,7 @@ const MarketBreadthCard: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/terminal/api/market-breadth')
+    fetch(withBase('/terminal/api/market-breadth'))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
       .then((p: { metrics?: BreadthMetric[]; description?: string }) => {
         setMetrics(p.metrics || []);
@@ -51,7 +52,7 @@ const MarketBreadthCard: React.FC = () => {
       {description ? <InfoHint text={description} compact /> : null}
     </div>
     <a
-      href="/market-insights?ticker=Net%20Breadth"
+      href={withBase('/market-insights?ticker=Net%20Breadth')}
       className="tf-kv tf-kv--link"
       title="Open breadth chart in Market Insights"
     >

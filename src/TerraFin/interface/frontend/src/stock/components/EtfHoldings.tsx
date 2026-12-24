@@ -1,5 +1,6 @@
 import React from 'react';
 import { useEtfProfile, type EtfProfile } from '../useStockData';
+import { withBase } from '../../shared/basePath';
 
 const cell: React.CSSProperties = {
   padding: '6px 8px',
@@ -98,7 +99,7 @@ const EtfHoldings: React.FC<{ ticker: string }> = ({ ticker }) => {
                         <span style={{ color: 'var(--tf-muted)' }}>{holding.symbol}</span>
                       ) : (
                         <a
-                          href={`/stock/${encodeURIComponent(holding.symbol)}`}
+                          href={withBase(`/stock/${encodeURIComponent(holding.symbol)}`)}
                           style={{ color: 'var(--tf-amber)', textDecoration: 'none' }}
                         >
                           {holding.symbol}

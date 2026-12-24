@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { withBase } from '../../shared/basePath';
 
 interface NextickIssue {
   date: string;
@@ -7,7 +8,7 @@ interface NextickIssue {
   publishedAt: string | null;
 }
 
-const API = '/terminal/api/nextick/latest';
+const API = withBase('/terminal/api/nextick/latest');
 const SEEN_KEY = 'tf-nextick-seen';
 const REFRESH_MS = 10 * 60 * 1000;
 

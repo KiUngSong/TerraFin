@@ -3,6 +3,7 @@ import { publishAgentViewContext, clearAgentViewContextSource } from '../../agen
 import type { FilingRow, TocEntry } from '../useStockData';
 import { useFilingDocument, useFilings } from '../useStockData';
 import FilingMarkdown from './FilingMarkdown';
+import { appPath } from '../../shared/basePath';
 
 interface Props {
   ticker: string;
@@ -169,7 +170,7 @@ const SecFilings: React.FC<Props> = ({ ticker, onUnavailable }) => {
     void publishAgentViewContext({
       source: 'sec-filings',
       scope: 'panel',
-      route: window.location.pathname,
+      route: appPath(),
       pageType: 'stock',
       title: `${ticker} ${selectedFiling.form} — ${entry.text}`,
       summary: `Viewing ${selectedFiling.form} (filed ${selectedFiling.filingDate}), section "${entry.text}".`,

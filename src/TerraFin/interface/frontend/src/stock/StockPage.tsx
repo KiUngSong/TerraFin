@@ -23,6 +23,7 @@ const IncomeSankeyCard = React.lazy(() => import('./components/IncomeSankeyCard'
 import DartFilings from './components/DartFilings';
 import SecFilings from './components/SecFilings';
 import { useCompanyInfo, useEarnings, useFcfHistory, useGex, useIncomeSankey, type IncomeSankeyPeriod } from './useStockData';
+import { appPath, withBase } from '../shared/basePath';
 
 const TICKER_GROUPS = [
   {
@@ -83,7 +84,7 @@ const TICKER_GROUPS = [
 ];
 
 function extractTicker(): string {
-  const path = window.location.pathname;
+  const path = appPath();
   const match = path.match(/^\/stock\/(.+)/);
   return match ? decodeURIComponent(match[1]).toUpperCase() : '';
 }
@@ -156,7 +157,7 @@ const StockPage: React.FC = () => {
   const isKrx = /^\d{6}(\.(KS|KQ))?$/i.test(ticker);
 
   React.useEffect(() => {
-    const route = window.location.pathname;
+    const route = appPath();
     if (!ticker) {
       void publishAgentViewContext({
         source: 'stock-page',
@@ -245,7 +246,7 @@ const StockPage: React.FC = () => {
               onSubmit={(e) => {
                 e.preventDefault();
                 const t = localTicker.trim().toUpperCase();
-                if (t) window.location.href = `/stock/${encodeURIComponent(t)}`;
+                if (t) window.location.href = withBase(`/stock/${encodeURIComponent(t)}`);
               }}
               style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}
             >
@@ -259,14 +260,14 @@ const StockPage: React.FC = () => {
                     if (!t) return;
                     // Try Korean-aware ticker-search first; fall back to uppercase US tickers.
                     try {
-                      const res = await fetch(`/api/ticker-search?q=${encodeURIComponent(t)}`);
+                      const res = await fetch(withBase(`/api/ticker-search?q=${encodeURIComponent(t)}`));
                       if (res.ok) {
                         const data: { translated?: string; stocks?: { symbol: string }[] } = await res.json();
                         const sym = data.translated || data.stocks?.[0]?.symbol;
-                        if (sym) { window.location.href = `/stock/${encodeURIComponent(sym)}`; return; }
+                        if (sym) { window.location.href = withBase(`/stock/${encodeURIComponent(sym)}`); return; }
                       }
                     } catch { /* fall through */ }
-                    window.location.href = `/stock/${encodeURIComponent(t.toUpperCase())}`;
+                    window.location.href = withBase(`/stock/${encodeURIComponent(t.toUpperCase())}`);
                   }}
                   placeholder="Search ticker or company"
                   ariaLabel="Search ticker or company"
@@ -313,7 +314,7 @@ const StockPage: React.FC = () => {
                   {group.tickers.map((t) => (
                     <a
                       key={t.symbol}
-                      href={`/stock/${t.symbol}`}
+                      href={withBase(`/stock/${t.symbol}`)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -355,7 +356,7 @@ const StockPage: React.FC = () => {
             <p style={{ fontFamily: 'var(--tf-sans)', fontSize: "var(--tf-fs-base)", color: 'var(--tf-muted)', marginTop: 16 }}>
               Try the ticker search above, or check spelling.
             </p>
-            <a href="/terminal" style={{ display: 'inline-block', marginTop: 20, padding: '8px 16px', border: '1px solid var(--tf-amber)', color: 'var(--tf-amber)', fontFamily: 'var(--tf-mono)', fontSize: "var(--tf-fs-base)", textDecoration: 'none', letterSpacing: '0.08em' }}>
+            <a href={withBase('/terminal')} style={{ display: 'inline-block', marginTop: 20, padding: '8px 16px', border: '1px solid var(--tf-amber)', color: 'var(--tf-amber)', fontFamily: 'var(--tf-mono)', fontSize: "var(--tf-fs-base)", textDecoration: 'none', letterSpacing: '0.08em' }}>
               ← Back to Terminal
             </a>
           </div>

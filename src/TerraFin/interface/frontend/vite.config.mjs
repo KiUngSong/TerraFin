@@ -25,6 +25,10 @@ const assetManifest = () => ({
 });
 
 export default defineConfig({
+  // Scripts load each other relative to their own URL, so the build works under any base path.
+  experimental: {
+    renderBuiltUrl: (filename, { hostType }) => (hostType === 'html' ? `/${filename}` : { relative: true }),
+  },
   plugins: [react(), assetManifest()],
   build: {
     outDir: 'build',

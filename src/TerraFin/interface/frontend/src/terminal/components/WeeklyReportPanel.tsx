@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import { withBase } from '../../shared/basePath';
 
 interface ReportSummary {
   asOf: string;
@@ -17,7 +18,7 @@ interface Props {
   onClose: () => void;
 }
 
-const API = '/terminal/api/reports/weekly';
+const API = withBase('/terminal/api/reports/weekly');
 
 const MOBILE_BREAKPOINT = 640;
 

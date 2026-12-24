@@ -46,6 +46,8 @@ Example:
 
 - `TERRAFIN_BASE_PATH=/terrafin`
 - page routes become `/terrafin/chart`, `/terrafin/terminal`, and so on
+- the pages' scripts, API calls, and links use the same prefix, with no rebuild
+- `/` and `/terrafin` both open the terminal page
 - `/health` and `/ready` remain unchanged
 
 ## Public / Demo Mode

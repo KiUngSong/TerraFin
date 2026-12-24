@@ -9,6 +9,7 @@ import {
   headerTitleStyle, itemCardStyle, itemHeaderStyle, itemsWrapStyle, partCardStyle, partHeaderStyle,
   pickerHintStyle, readerHeaderStyle, readerWrapStyle, rootStyle, sectionBodyStyle, selectStyle, sliceSection,
 } from './SecFilings';
+import { appPath } from '../../shared/basePath';
 
 interface Props {
   ticker: string;
@@ -101,7 +102,7 @@ const DartFilings: React.FC<Props> = ({ ticker, onUnavailable }) => {
     void publishAgentViewContext({
       source: 'dart-filings',
       scope: 'panel',
-      route: window.location.pathname,
+      route: appPath(),
       pageType: 'stock',
       title: `${ticker} ${selectedFiling.reportName} — ${entry.text}`,
       summary: `Viewing ${selectedFiling.reportName} (filed ${selectedFiling.filingDate}), section "${entry.text}".`,

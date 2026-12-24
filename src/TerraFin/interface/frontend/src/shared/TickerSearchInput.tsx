@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isKoreanQuery, localPrefixMatch, useTickerRegistry, type LocalHit } from './useTickerRegistry';
 import InfoHint from '../dcf/InfoHint';
+import { withBase } from './basePath';
 
 interface SearchHit extends LocalHit {
   type?: string;
@@ -67,7 +68,7 @@ const TickerSearchInput: React.FC<TickerSearchInputProps> = ({
       abortRef.current = controller;
       setLoading(true);
       try {
-        const resp = await fetch(`/api/ticker-search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        const resp = await fetch(withBase(`/api/ticker-search?q=${encodeURIComponent(q)}`), { signal: controller.signal });
         if (!resp.ok) { setLoading(false); return; }
         const data = await resp.json();
         setYahooStocks(data.stocks || []);

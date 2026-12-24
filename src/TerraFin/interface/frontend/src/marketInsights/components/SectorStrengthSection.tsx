@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import InsightCard from '../../terminal/components/InsightCard';
 import { useTerminalStore } from '../../terminal/store';
+import { withBase } from '../../shared/basePath';
 
 interface StrengthRow {
   symbol: string;
@@ -119,7 +120,7 @@ const Arrow: React.FC<{ open: boolean }> = ({ open }) => (
 
 const SymbolLink: React.FC<{ symbol: string }> = ({ symbol }) => (
   <a
-    href={`/stock/${encodeURIComponent(symbol)}`}
+    href={withBase(`/stock/${encodeURIComponent(symbol)}`)}
     style={{ marginLeft: 6, color: 'var(--tf-muted)', fontSize: 'var(--tf-fs-micro)', textDecoration: 'none' }}
   >
     {symbol}
@@ -147,7 +148,7 @@ const SectorStrengthSection: React.FC = () => {
   const [open, setOpen] = useState<string[]>([]);
 
   useEffect(() => {
-    fetch('/market-insights/api/sector-strength')
+    fetch(withBase('/market-insights/api/sector-strength'))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then(setData)
       .catch((err: Error) => setError(err.message));

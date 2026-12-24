@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import InfoHint from '../../dcf/InfoHint';
 import { EYEBROW_STYLE } from './stackStyles';
+import { withBase } from '../../shared/basePath';
 
 interface TrailingForwardPeHistoryPoint {
   date: string;
@@ -20,7 +21,7 @@ const TrailingForwardPeCard: React.FC = () => {
   const [payload, setPayload] = useState<TrailingForwardPeSpreadPayload | null>(null);
 
   useEffect(() => {
-    fetch('/terminal/api/trailing-forward-pe-spread')
+    fetch(withBase('/terminal/api/trailing-forward-pe-spread'))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
       .then((p: TrailingForwardPeSpreadPayload) => setPayload(p))
       .catch(() => setPayload(null));
@@ -60,7 +61,7 @@ const TrailingForwardPeCard: React.FC = () => {
       {payload?.description ? <InfoHint text={payload.description} compact /> : null}
     </div>
     <a
-      href="/market-insights?ticker=Trailing-Forward%20P%2FE%20Spread"
+      href={withBase('/market-insights?ticker=Trailing-Forward%20P%2FE%20Spread')}
       className="tf-kv tf-kv--link"
       title="Open P/E Spread chart in Market Insights"
     >

@@ -177,17 +177,17 @@ def create_app(initial_data: TimeSeriesDataFrame | None = None, base_path: str =
             message="Internal server error.",
         )
 
-    app.include_router(create_chart_router(frontend_build.build_dir), prefix=prefix)
-    app.include_router(create_terminal_router(frontend_build.build_dir), prefix=prefix)
+    app.include_router(create_chart_router(frontend_build.build_dir, prefix), prefix=prefix)
+    app.include_router(create_terminal_router(frontend_build.build_dir, prefix), prefix=prefix)
     app.include_router(create_terminal_data_router(), prefix=prefix)
-    app.include_router(create_calendar_router(frontend_build.build_dir), prefix=prefix)
+    app.include_router(create_calendar_router(frontend_build.build_dir, prefix), prefix=prefix)
     app.include_router(create_calendar_data_router(), prefix=prefix)
-    app.include_router(create_market_insights_router(frontend_build.build_dir), prefix=prefix)
+    app.include_router(create_market_insights_router(frontend_build.build_dir, prefix), prefix=prefix)
     app.include_router(create_market_insights_data_router(), prefix=prefix)
-    app.include_router(create_watchlist_router(frontend_build.build_dir), prefix=prefix)
+    app.include_router(create_watchlist_router(frontend_build.build_dir, prefix), prefix=prefix)
     app.include_router(create_agent_data_router(), prefix=prefix)
     app.include_router(create_stock_data_router(), prefix=prefix)
-    app.include_router(create_stock_router(frontend_build.build_dir), prefix=prefix)
+    app.include_router(create_stock_router(frontend_build.build_dir, prefix), prefix=prefix)
     app.include_router(create_signals_router(), prefix=prefix)
     app.include_router(create_ticker_search_router(), prefix=prefix)
     app.include_router(create_health_router())
@@ -195,6 +195,9 @@ def create_app(initial_data: TimeSeriesDataFrame | None = None, base_path: str =
     @app.get("/")
     def index():
         return RedirectResponse(url=f"{prefix}{TERMINAL_PATH}")
+
+    if prefix:
+        app.get(prefix)(index)
 
     @app.get("/ready")
     def ready():

@@ -1,6 +1,7 @@
 import React from "react";
 import { CATEGORY_COLORS } from "../constants";
 import type { CalendarEvent } from "../types";
+import { withBase } from "../../shared/basePath";
 
 interface CalendarDetailPanelProps {
   event: CalendarEvent | null;
@@ -251,7 +252,7 @@ const CalendarDetailPanel: React.FC<CalendarDetailPanelProps> = ({ event, upcomi
         <div className="tf-calendar-detail-label">Event</div>
         <div className="tf-calendar-detail-title">
           {earningTicker ? (
-            <a href={`/stock/${earningTicker}`}>{displayTitle}</a>
+            <a href={withBase(`/stock/${earningTicker}`)}>{displayTitle}</a>
           ) : (
             displayTitle
           )}

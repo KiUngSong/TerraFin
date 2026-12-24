@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BetaEstimatePayload } from './types';
+import { withBase } from '../shared/basePath';
 
 export function useBetaEstimate(endpoint: string | null, enabled = true) {
   const [data, setData] = useState<BetaEstimatePayload | null>(null);
@@ -23,7 +24,7 @@ export function useBetaEstimate(endpoint: string | null, enabled = true) {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(endpoint);
+      const response = await fetch(withBase(endpoint));
       if (!response.ok) {
         throw new Error(`${response.status}`);
       }

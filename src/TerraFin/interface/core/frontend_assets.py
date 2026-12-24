@@ -2,6 +2,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from fastapi.responses import HTMLResponse
+
 
 class FrontendBuildError(RuntimeError):
     """Raised when the packaged frontend build is missing or incomplete."""
@@ -26,6 +28,15 @@ def resolve_frontend_build_paths(build_dir: Path) -> "FrontendBuildPaths":
         index_html=build_dir / "index.html",
         static_dir=build_dir / "static",
         asset_manifest=build_dir / "asset-manifest.json",
+    )
+
+
+def index_response(build_dir: Path, base_path: str) -> HTMLResponse:
+    """Serve the app page with its script and style URLs under ``base_path``."""
+    html = (build_dir / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        content=html.replace('"/static/', f'"{base_path}/static/'),
+        headers={"Cache-Control": "no-cache"},
     )
 
 

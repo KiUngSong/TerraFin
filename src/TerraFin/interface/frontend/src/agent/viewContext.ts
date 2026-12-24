@@ -1,3 +1,5 @@
+import { withBase } from '../shared/basePath';
+
 export interface AgentViewContextPayload {
   source?: string;
   scope?: 'page' | 'panel';
@@ -101,7 +103,7 @@ async function flushAgentViewContext(): Promise<void> {
   const previousSignature = lastPublishedSignature;
   lastPublishedSignature = signature;
   try {
-    const response = await fetch(`/agent/api/runtime/view-contexts/${encodeURIComponent(contextId)}`, {
+    const response = await fetch(withBase(`/agent/api/runtime/view-contexts/${encodeURIComponent(contextId)}`), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

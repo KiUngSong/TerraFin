@@ -11,6 +11,7 @@ import type {
   ChartSnapshot,
 } from '../../chart/types';
 import { applyMutationToPayload } from '../../chart/updateUtils';
+import { withBase } from '../../shared/basePath';
 
 const QUICK_PICKS = [
   { name: 'S&P 500', label: 'S&P 500' },
@@ -212,7 +213,7 @@ const MacroFocusPanel: React.FC<MacroFocusPanelProps> = ({ onReadyChange }) => {
   ): Promise<MacroInstrumentInfo | null> => {
     try {
       const response = await chartRequest(
-        `/market-insights/api/macro-info?name=${encodeURIComponent(name)}`,
+        withBase(`/market-insights/api/macro-info?name=${encodeURIComponent(name)}`),
         sessionIdRef.current,
         { signal }
       );

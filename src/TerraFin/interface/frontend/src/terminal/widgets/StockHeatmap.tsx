@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import TradingViewEmbed, { type TradingViewTheme } from './TradingViewEmbed';
 import { useViewportTier } from '../../shared/responsive';
 import { useTerminalStore } from '../../terminal/store';
+import { withBase } from '../../shared/basePath';
 
 type HeatmapGrouping = 'sector' | 'name' | 'no_group';
 
@@ -65,7 +66,7 @@ const StockHeatmap: React.FC<StockHeatmapProps> = ({
       isDataSetEnabled: false,
       isZoomEnabled: false,
       hasSymbolTooltip: true,
-      symbolUrl: '/stock/',
+      symbolUrl: withBase('/stock/'),
       isMonoSize: false,
       width: '100%',
       height: responsiveHeight,

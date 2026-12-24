@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { withBase } from '../../shared/basePath';
 
 interface FearGreedData {
   score: number | null;
@@ -33,7 +34,7 @@ const FearGreedGauge: React.FC = () => {
     // collapse into one state — the endpoint 200s with score:null whenever
     // the private backend is unreachable, so they are the same condition.
     const load = (initial: boolean) => {
-      fetch('/terminal/api/fear-greed')
+      fetch(withBase('/terminal/api/fear-greed'))
         .then((r) => (r.ok ? r.json() : Promise.reject()))
         .then((d: FearGreedData) => {
           if (cancelled) return;
@@ -69,7 +70,7 @@ const FearGreedGauge: React.FC = () => {
   return (
     <a
       className="tf-fear-greed tf-fear-greed--link"
-      href="/market-insights?ticker=Fear%20%26%20Greed"
+      href={withBase('/market-insights?ticker=Fear%20%26%20Greed')}
       title="CNN Fear & Greed score (0–100) — Extreme Fear 0–25 · Fear 25–45 · Neutral 45–55 · Greed 55–75 · Extreme Greed 75–100. Click for chart."
     >
       {/* Gauge */}

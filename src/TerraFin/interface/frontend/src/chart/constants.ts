@@ -1,7 +1,8 @@
 export const POLL_MS = 2000;
-export const CHART_API_BASE = '/chart/api';
+export const CHART_API_BASE = withBase('/chart/api');
 
 import { BREAKPOINTS } from '../shared/responsive';
+import { withBase } from '../shared/basePath';
 
 export const TOP_BAR_HEIGHT = 40;
 export const BOTTOM_BAR_HEIGHT = 40;

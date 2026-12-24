@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTerminalStore } from '../../terminal/store';
+import { withBase } from '../../shared/basePath';
 
 interface SectorTile {
   symbol: string;
@@ -85,7 +86,7 @@ let sectorsFetchedAt = 0;
 export const prefetchSectors = (): Promise<SectorTile[]> => {
   if (!sectorsPromise || Date.now() - sectorsFetchedAt > REFRESH_MS) {
     sectorsFetchedAt = Date.now();
-    const p: Promise<SectorTile[]> = fetch('/terminal/api/sectors')
+    const p: Promise<SectorTile[]> = fetch(withBase('/terminal/api/sectors'))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
       .then((payload: SectorsPayload) => payload.tiles || [])
       .catch((e) => {
@@ -148,7 +149,7 @@ const SectorGrid: React.FC = () => {
           return (
             <a
               key={s.symbol}
-              href={`/stock/${s.symbol}`}
+              href={withBase(`/stock/${s.symbol}`)}
               className={`tf-sector__cell${s.bench ? ' tf-sector__cell--bench' : ''}`}
               style={{ background: tone.bg, color: tone.fg }}
               title={`${s.symbol} · ${s.name} · ${fmtPct(pct)}`}

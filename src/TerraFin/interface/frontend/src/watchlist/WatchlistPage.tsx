@@ -20,6 +20,7 @@ import InsightCard from '../terminal/components/InsightCard';
 import { BREAKPOINTS } from '../shared/responsive';
 import TickerSearchInput from '../shared/TickerSearchInput';
 import { WatchlistItem, useWatchlist } from './useWatchlist';
+import { withBase } from '../shared/basePath';
 
 const NARROW_LAYOUT_BREAKPOINT = BREAKPOINTS.TABLET_MAX + 157; // 1180
 
@@ -237,7 +238,7 @@ const SortableTickerRow: React.FC<SortableTickerRowProps> = ({
       )}
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-          <a href={`/stock/${item.symbol}`} style={symbolLinkStyle}>{item.symbol}</a>
+          <a href={withBase(`/stock/${item.symbol}`)} style={symbolLinkStyle}>{item.symbol}</a>
           {item.name && item.name !== item.symbol ? (
             <span
               style={{ fontSize: "var(--tf-fs-xs)", color: 'var(--tf-muted)', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}

@@ -4,6 +4,7 @@ import { useTerminalStore } from './terminal/store';
 // Eager (not lazy): the nav chrome must paint immediately, before the lazy page
 // chunk resolves. Previously each page imported + rendered its own FunctionBar.
 import FunctionBar from './terminal/FunctionBar';
+import { appPath } from './shared/basePath';
 
 const ChartPage = React.lazy(() => import('./chart/ChartPage'));
 const DashboardPage = React.lazy(() => import('./terminal/DashboardPage'));
@@ -31,7 +32,7 @@ const AppRouter: React.FC = () => {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
-  const path = window.location.pathname;
+  const path = appPath();
   let Page = DashboardPage;
   let pageType = 'terminal';
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DcfValuationPayload } from './types';
+import { withBase } from '../shared/basePath';
 
 export interface DcfFetchRequest {
   method?: 'GET' | 'POST';
@@ -28,7 +29,7 @@ export function useDcfValuation<TPayload = DcfValuationPayload>(
     setLoading(true);
     setError(null);
 
-    fetch(endpoint, {
+    fetch(withBase(endpoint), {
       method: request.method || 'GET',
       headers: request.body ? { 'Content-Type': 'application/json' } : undefined,
       body: request.body ? JSON.stringify(request.body) : undefined,

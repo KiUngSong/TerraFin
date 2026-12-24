@@ -19,6 +19,7 @@ import {
 } from './turnActivity';
 import { getAgentViewContextId } from './viewContext';
 import { useTerminalStore } from '../terminal/store';
+import { withBase } from '../shared/basePath';
 
 interface HostedToolDefinition {
   name: string;
@@ -718,7 +719,7 @@ const fetchRuntimeJson = async <T,>(
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, {
+    const response = await fetch(withBase(url), {
       ...options,
       signal: controller.signal,
     });

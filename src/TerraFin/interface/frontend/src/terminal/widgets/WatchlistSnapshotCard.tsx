@@ -2,6 +2,7 @@ import React from 'react';
 import SignedDelta from '../../shared/SignedDelta';
 import { useWatchlist } from '../../watchlist/useWatchlist';
 import { useTerminalStore } from '../../terminal/store';
+import { withBase } from '../../shared/basePath';
 
 function parseMovePct(move: string): number {
   const cleaned = move.replace(/[%+\s]/g, '').replace('−', '-');
@@ -34,7 +35,7 @@ const WatchlistSnapshotCard: React.FC = () => {
         {!loading && items.length === 0 ? (
           <div className="tf-table__status">empty · add tickers in Watchlist</div>
         ) : null}
-        <a href="/watchlist" className="tf-table__row tf-table__cta" title="Open full watchlist">
+        <a href={withBase('/watchlist')} className="tf-table__row tf-table__cta" title="Open full watchlist">
           <span className="tf-table__col tf-table__col--sym">→</span>
           <span className="tf-table__col tf-table__col--name">Open Watchlist</span>
           <span className="tf-table__col tf-table__col--num"></span>
@@ -56,7 +57,7 @@ const WatchlistSnapshotCard: React.FC = () => {
           return (
             <a
               key={item.symbol}
-              href={`/stock/${item.symbol}`}
+              href={withBase(`/stock/${item.symbol}`)}
               className="tf-table__row"
               onClick={() => setActiveTicker(item.symbol)}
             >

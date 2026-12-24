@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { withBase } from './basePath';
 
 export interface IndicatorEntry {
   symbol: string;
@@ -71,7 +72,7 @@ async function fetchRegistry(): Promise<TickerRegistry> {
   if (inflight) return inflight;
   if (fetchFailCount >= MAX_FETCH_ATTEMPTS) throw new Error('registry fetch failed after max attempts');
   inflight = (async () => {
-    const resp = await fetch('/api/ticker-search/registry');
+    const resp = await fetch(withBase('/api/ticker-search/registry'));
     if (!resp.ok) throw new Error(`registry ${resp.status}`);
     const data = await resp.json();
     if (!_isValidRegistryPayload(data)) throw new Error('registry payload empty or invalid');

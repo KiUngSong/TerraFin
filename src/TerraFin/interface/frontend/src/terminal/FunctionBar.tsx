@@ -3,6 +3,7 @@ import TickerSearchInput from '../shared/TickerSearchInput';
 import { resolveAndGo } from '../shared/resolveTicker';
 import ReportBell from './ReportBell';
 import { useTerminalStore } from './store';
+import { appPath, withBase } from '../shared/basePath';
 
 interface NavLink {
   code: string;
@@ -30,7 +31,7 @@ const FunctionBar: React.FC = () => {
   const theme = useTerminalStore((s) => s.theme);
   const toggleTheme = useTerminalStore((s) => s.toggleTheme);
   const [searchValue, setSearchValue] = useState('');
-  const section = sectionForPath(window.location.pathname);
+  const section = sectionForPath(appPath());
 
   return (
     <div className="tf-funcbar" role="navigation" aria-label="Terminal function bar">
@@ -89,7 +90,7 @@ const FunctionBar: React.FC = () => {
           return (
             <a
               key={m.code}
-              href={m.path}
+              href={withBase(m.path)}
               className={`tf-funcbar__nav-item${active ? ' tf-funcbar__nav-item--active' : ''}`}
               title={m.label}
             >

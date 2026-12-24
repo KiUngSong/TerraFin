@@ -22,6 +22,7 @@ import {
   parsePortfolioWeight,
   getPortfolioLabel,
 } from './components/portfolioPositioning';
+import { appPath, withBase } from '../shared/basePath';
 
 interface InvestorPositioningPayload {
   guru: string;
@@ -61,7 +62,7 @@ const MarketInsightsPage: React.FC = () => {
 
   useEffect(() => {
     if (!macroChartReady) return;
-    fetch('/market-insights/api/top-companies')
+    fetch(withBase('/market-insights/api/top-companies'))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((data) => setTopCompanies(data.companies || []))
       .catch(() => setTopCompanies([]));
@@ -76,7 +77,7 @@ const MarketInsightsPage: React.FC = () => {
 
   useEffect(() => {
     if (!macroChartReady) return;
-    fetch('/market-insights/api/investor-positioning/gurus')
+    fetch(withBase('/market-insights/api/investor-positioning/gurus'))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((payload: GuruListPayload) => {
         const next = payload.gurus || [];
@@ -106,7 +107,7 @@ const MarketInsightsPage: React.FC = () => {
       setSelectedAccession(null);
       return;
     }
-    fetch(`/market-insights/api/investor-positioning/history?guru=${encodeURIComponent(selectedGuru)}`)
+    fetch(withBase(`/market-insights/api/investor-positioning/history?guru=${encodeURIComponent(selectedGuru)}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((data: { filings?: FilingSummary[] }) => setFilingHistory(data.filings || []))
       .catch(() => setFilingHistory([]));
@@ -124,7 +125,7 @@ const MarketInsightsPage: React.FC = () => {
     const url = selectedAccession
       ? `/market-insights/api/investor-positioning/holdings?guru=${encodeURIComponent(selectedGuru)}&accession=${encodeURIComponent(selectedAccession)}`
       : `/market-insights/api/investor-positioning/holdings?guru=${encodeURIComponent(selectedGuru)}`;
-    fetch(url)
+    fetch(withBase(url))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
       .then((payload: InvestorPositioningPayload) => setPositioning(payload))
       .catch(() => setPositioning(null))
@@ -145,7 +146,7 @@ const MarketInsightsPage: React.FC = () => {
   const activeHolding = (positioning?.rows || []).find((row) => getPortfolioRowKey(row) === activeHoldingKey) || null;
 
   useEffect(() => {
-    const route = `${window.location.pathname}${window.location.search}`;
+    const route = `${appPath()}${window.location.search}`;
     const rankedHoldings = [...(positioning?.rows || [])]
       .sort((left, right) => parsePortfolioWeight(right['% of Portfolio']) - parsePortfolioWeight(left['% of Portfolio']))
       .slice(0, 10)

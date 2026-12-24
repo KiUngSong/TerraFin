@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import WeeklyReportPanel from '../terminal/components/WeeklyReportPanel';
+import { withBase } from '../shared/basePath';
 
 const SEEN_KEY = 'tf-weekly-report-seen';
 
@@ -22,7 +23,7 @@ const ReportBell: React.FC = () => {
     let cancelled = false;
     const check = async () => {
       try {
-        const resp = await fetch('/terminal/api/reports/weekly');
+        const resp = await fetch(withBase('/terminal/api/reports/weekly'));
         if (!resp.ok) return;
         const data = await resp.json();
         const latest = (data.reports || [])[0];
@@ -51,7 +52,7 @@ const ReportBell: React.FC = () => {
     setOpen(next);
     if (next) {
       try {
-        const resp = await fetch('/terminal/api/reports/weekly');
+        const resp = await fetch(withBase('/terminal/api/reports/weekly'));
         const data = await resp.json();
         const latest = (data.reports || [])[0];
         if (latest) {

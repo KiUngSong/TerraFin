@@ -29,6 +29,7 @@ import type {
 } from './types';
 import { isChartMutation } from './updateUtils';
 import { clearAgentViewContextSource, publishAgentViewContext } from '../agent/viewContext';
+import { appPath, withBase } from '../shared/basePath';
 
 const DEFAULT_INDICATORS = new Set(['ma-20', 'ma-60', 'ma-120']);
 const MAX_CHART_SERIES = 5;
@@ -171,7 +172,7 @@ const ChartComponentInner = React.forwardRef<ChartComponentHandle, ChartComponen
     void publishAgentViewContext({
       source: 'chart-component',
       scope: 'panel',
-      route: `${window.location.pathname}${window.location.search}`,
+      route: `${appPath()}${window.location.search}`,
       pageType: 'chart',
       title: series.length > 0 ? `Chart · ${entries.map((entry) => entry.name).join(', ')}` : 'Chart',
       summary:
@@ -641,7 +642,7 @@ const ChartComponentInner = React.forwardRef<ChartComponentHandle, ChartComponen
       const option = RANGE_BUTTONS.find((r) => r.id === rangeId);
       if (!option) return;
       setSelectedRange(rangeId);
-      chartRequest('/chart/api/chart-view', sessionId, {
+      chartRequest(withBase('/chart/api/chart-view'), sessionId, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ view: option.view }),
